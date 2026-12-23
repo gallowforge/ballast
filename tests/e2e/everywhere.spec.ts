@@ -76,3 +76,20 @@ test('a payee in Arabic keeps its direction, and can be found again', async ({ p
   expect(await name.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
   expect(await name.evaluate((el) => getComputedStyle(el).textAlign)).toBe('left');
 });
+
+test.describe('the launcher hint names the key the keyboard has', () => {
+  const hint = '[data-palette-key]';
+
+  test('Ctrl K away from Apple keyboards', async ({ page }) => {
+    await open(page, 'home/');
+    await expect(page.locator(hint)).toHaveText('Ctrl K');
+  });
+
+  test('⌘K on a Mac', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }),
+    );
+    await open(page, 'home/');
+    await expect(page.locator(hint)).toHaveText('⌘K');
+  });
+});

@@ -75,7 +75,9 @@ const { title, description, section, fab = true } = Astro.props;
           >
             <Icon name="search" size={16} />
             Search
-            <span class="kbd">⌘K</span>
+            <span class="kbd" data-palette-key>
+              Ctrl K
+            </span>
           </button>
           <button
             type="button"
@@ -148,6 +150,11 @@ const { title, description, section, fab = true } = Astro.props;
       document
         .querySelectorAll<HTMLElement>('[data-palette]')
         .forEach((b) => (b.onclick = () => openPalette()));
+      // The launcher answers both keys everywhere; the hint names the one this keyboard has.
+      if (/Mac|iPhone|iPad/.test(navigator.platform))
+        document
+          .querySelectorAll<HTMLElement>('[data-palette-key]')
+          .forEach((k) => (k.textContent = '⌘K'));
     };
     wire();
     document.addEventListener('astro:page-load', wire);
