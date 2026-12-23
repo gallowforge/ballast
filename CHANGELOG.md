@@ -1,0 +1,82 @@
+# Changelog
+
+Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
+
+## 1.3.0 (2026-12-24)
+
+Ballast for someone anywhere: it reads statements the way their bank writes them and shows amounts the way they write them. The money engine was reviewed line by line and every division made exact.
+
+### Added
+
+- **Statements in other languages and layouts.** Headings for date, description, money out and in, amount, balance, currency and reference are recognised in some twenty languages, among them German, French, Spanish, Portuguese, Italian, Dutch, Turkish, Polish, Russian, Arabic, Hebrew, Chinese, Japanese, Korean, Hindi, Thai, Vietnamese and Indonesian. Opening, closing and total lines are recognised in the same languages. A heading in any other language still imports: the columns are worked out from their values.
+- **Dates as they are written elsewhere:** `20261108`, `2026. 11. 8.`, `2026年11月8日`, ISO dates with a time zone, digits of any script, and month names in 37 languages taken from the browser's own language data.
+- **Amounts as they are written elsewhere:** dots, spaces or apostrophes between thousands, Indian grouping, any currency symbol or short unit beside the figure, the German `S` and `H`, a trailing plus, and digits of any script.
+- **Older file encodings.** An export that is not UTF-8 is decoded as Western, Central European, Cyrillic, Greek, Turkish, Hebrew, Arabic, Baltic, Vietnamese, Thai, Japanese, Chinese or Korean, whichever makes its heading row read as a statement. UTF-16 without a byte-order mark is read too.
+- **Amounts in your own notation.** `1,234.50`, `1.234,50`, `1 234,50`, `1'234.50` or `12,34,567.50`, following the browser's language, on every screen and chart. A typed amount is read the same way.
+- **Your own week.** The calendar and the weekday chart start on Monday, Sunday or Saturday, following the browser's language.
+- **Right-to-left names.** A payee, account, category or note typed in Arabic or Hebrew keeps its direction in fields and rows.
+- **Rules for any script.** A category rule can be made for a payee that is not in Latin letters.
+- A release workflow: a version tag builds the site, attaches it as an archive with SHA-256 checksums and a build attestation, and publishes the notes from this file.
+- `npm run verify` runs everything CI runs, Lighthouse included.
+
+### Fixed
+
+- **Exchange rates.** A transfer or a statement line into an account in another currency divided by a rate that had been inverted as a floating-point number first. Ten million yen at 155.32 came to 64,383.20 dollars, not 64,383.21. A conversion between two foreign currencies went through the main currency and was rounded twice. Both are now one exact step.
+- **A rate typed with a decimal comma** (`0,92`) was stored as 92.
+- **Quick add** read `1.005` as 1.00, where the amount field and statements read 1.01.
+- **A negative zero** could come out of an amount typed as `-0` or printed as `(0.00)`.
+- **Large figures on chart axes** read `1000k` just below a million.
+- **Averages, shares and pace** were rounded through floating-point division. They are now rounded from the remainder, which is exact for every amount the app can hold.
+- **A statement with a "type" column** that names the kind of transaction (`Card`, `Transfer`) had every amount turned into money in. Only a column that says debit or credit decides the direction now.
+- **A statement with two text columns** (`Details` and `Description`) took the first one as the description, even when it only said `DEBIT` or `CREDIT`.
+- **A statement in a currency with no decimals** that groups thousands with dots (`1.234.567`) could not be read at all.
+- **The N key and Escape.** A sheet opened from the keyboard sometimes ignored an Escape pressed straight after: it began listening a frame after it appeared.
+- The 404 and offline pages named a canonical address that does not exist.
+- **The launcher hint** showed `⌘K` on every keyboard. Away from Apple keyboards it now reads `Ctrl K`, the key that was always answered there.
+
+### Changed
+
+- The demo and the sample statement use invented names only. Amounts and dates are as before, so every figure is unchanged.
+- The app's JavaScript budget is 70 KB a page (it was 65): the import page carries the word lists and comes to 67.7 KB, Home to 65.0 KB. Site pages stay under 12 KB.
+- The README's pictures and the share image are straight captures of the running app, made by `npm run shots`. The rendered scenes and their generator are gone.
+- The accessibility tests fail on any WCAG 2.1 A or AA finding from axe, whatever its weight. They used to fail on serious and critical ones only.
+- Category rules compare names without accents. A rule made before this version for a name with an accented letter needs making again.
+- Development runs on Node 26; Astro 7 needs 22.23.4 or later.
+- Dependencies were updated within their declared ranges, which moves Vite past a critical advisory in its development server.
+
+## 1.2.3 (2026-11-11)
+
+- The importer no longer recognises a bank by name: every statement is read the same way. A statement's currency is the one it states, and your main currency when it states none.
+- A line that opens with a national card network is cleaned the way Visa and Mastercard lines are, and a company's legal form is dropped in its national spellings.
+- Known merchants found in one place only are no longer matched.
+- Quick add names a currency by symbol or three-letter code only.
+
+## 1.2.2 (2026-11-11)
+
+- The label of the target date's flag no longer runs across the road or past the edge of the picture: where one line does not fit beside the flag it goes above it on two.
+- With a sheet open in a desktop browser that keeps a scrollbar gutter, the gutter dims with the page.
+
+## 1.2.1 (2026-11-10)
+
+- Setup asks for what you have saved before moving on, and plans toward a date only when you switch that on.
+- With nothing saved, or no salary and no full month of history, Home and Runway say what the road still needs.
+- Import tells a statement from any other file before reading it, and says in plain words what is wrong with an image, a spreadsheet, an empty file or a damaged PDF. UTF-16 and older Windows-encoded exports are read.
+- The add buttons wait for the first account, and the floating + steps aside while you scroll.
+- Sheets keep a full 44 px close button.
+
+## 1.2.0 (2026-11-10)
+
+- For anyone living on savings, in their own currency: a new user's main currency comes from the region of the browser's language, with a picker in setup. 40 currencies, exact to the smallest unit.
+- The demo is Alex, taking time out between jobs, in US dollars with a euro wallet.
+- Sample statements from a made-up Example Bank.
+- Currency symbols and currencies written into headings are read; a statement without a currency is taken to be in yours.
+- Fixed: the rate form could not save with US dollars as the main currency; budget suggestions round to a whole unit of your currency.
+
+## 1.1.0 (2026-11-10)
+
+- Ledger is now Ballast. Nothing saved is lost: data, the chosen theme and old backups are found as before.
+- The Insights calendar uses four shades with readable day numbers.
+
+## 1.0.0 (2026-11-09)
+
+- The first release, as Ledger: a salary from savings, safe to spend today, the runway and the largest salary that reaches a date, budgets, recurring items, insights, statement import from PDF and CSV with a row-by-row balance check, backups, and offline use with no account and no server.
