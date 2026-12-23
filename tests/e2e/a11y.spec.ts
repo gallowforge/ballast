@@ -2,19 +2,32 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { demo, hydrated } from './helpers';
 
+/** Every WCAG 2.1 A and AA rule axe knows, and any failure of any weight fails the test. */
 async function audit(page: Page) {
+  // The page is audited once it has settled: text caught half way through its entry fade reads
+  // as low contrast, which it is not.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
-  const serious = results.violations.filter(
-    (v) => v.impact === 'serious' || v.impact === 'critical',
-  );
   expect(
-    serious,
-    serious
-      .map((v) => `${v.id}: ${v.help}\n  ${v.nodes.map((n) => n.target.join(' ')).join('\n  ')}`)
+    results.violations,
+    results.violations
+      .map(
+        (v) =>
+          `${v.id} (${v.impact}): ${v.help}\n  ${v.nodes.map((n) => n.target.join(' ')).join('\n  ')}`,
+      )
       .join('\n'),
   ).toEqual([]);
+  // A run that checked nothing proves nothing.
+  expect(results.passes.length).toBeGreaterThan(10);
 }
 
 const APP = ['home/', 'activity/', 'plan/', 'runway/', 'insights/', 'import/', 'settings/'];
@@ -24,17 +37,19 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
     for (const path of SITE)
-      test(`/${path} has no serious accessibility issues`, async ({ page }) => {
+      test(`/${path} passes every WCAG 2.1 A and AA check`, async ({ page }) => {
         await page.goto(path);
         await hydrated(page);
         await audit(page);
       });
     for (const path of APP)
-      test(`/${path} with data has no serious accessibility issues`, async ({ page }) => {
+      test(`/${path} with data passes every WCAG 2.1 A and AA check`, async ({ page }) => {
         await demo(page, path);
         await audit(page);
       });
-    test('the first-run screen and the add sheet have no serious issues', async ({ page }) => {
+    test('the first-run screen and the add sheet pass every WCAG 2.1 A and AA check', async ({
+      page,
+    }) => {
       await page.goto('home/');
       await hydrated(page);
       await audit(page);
