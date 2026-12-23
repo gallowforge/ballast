@@ -1,9 +1,13 @@
+# Everything here is also one command on your own machine: npm run verify.
 name: CI
 
 on:
   push:
     branches: ['**']
   pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -73,15 +77,14 @@ jobs:
         with:
           name: dist
           path: dist
-      - name: Lighthouse (desktop)
-        uses: treosh/lighthouse-ci-action@v12
+      # Desktop, then a simulated phone, with the scores asserted in lighthouserc*.json. The same
+      # script runs locally; here it uses the Chrome that the runner image carries.
+      - name: Lighthouse (desktop and simulated phone)
+        run: node scripts/lighthouse.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          configPath: ./lighthouserc.json
-          uploadArtifacts: true
-          temporaryPublicStorage: false
-      - name: Lighthouse (simulated phone)
-        uses: treosh/lighthouse-ci-action@v12
-        with:
-          configPath: ./lighthouserc.mobile.json
-          uploadArtifacts: false
-          temporaryPublicStorage: false
+          name: lighthouse
+          path: .lighthouseci
+          include-hidden-files: true
+          retention-days: 7
