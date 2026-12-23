@@ -1,4 +1,5 @@
 import { isISODate, toISO, type ISODate } from '../dates';
+import { digitsToMinor } from '../money/money';
 
 export type DateOrder = 'dmy' | 'mdy' | 'ymd';
 
@@ -158,17 +159,9 @@ export function parseAmount(
   else s = s.replace(/,/g, '');
   const m = /^(\d+)(?:\.(\d+))?$/.exec(s) ?? /^()\.(\d+)$/.exec(s);
   if (!m) return null;
-  const whole = m[1] || '0';
-  let frac = m[2] ?? '';
-  let carry = 0;
-  if (frac.length > exp) {
-    carry = Number(frac[exp]) >= 5 ? 1 : 0;
-    frac = frac.slice(0, exp);
-  }
-  let minor = Number(whole + frac.padEnd(exp, '0')) + carry;
-  if (!Number.isSafeInteger(minor)) return null;
-  if (neg) minor = -minor;
-  return { minor, signed };
+  const minor = digitsToMinor(m[1] ?? '', m[2] ?? '', exp, true);
+  if (minor === null) return null;
+  return { minor: neg && minor !== 0 ? -minor : minor, signed };
 }
 
 export function looksLikeAmount(raw: string): boolean {

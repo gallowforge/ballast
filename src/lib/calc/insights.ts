@@ -8,7 +8,7 @@ import {
   plural,
   type ISODate,
 } from '../dates';
-import { formatMoney, type Minor } from '../money/money';
+import { divide, formatMoney, type Minor } from '../money/money';
 import type { LedgerData, Recurring, Txn, Unit } from '../model';
 import { categoryMap, toBase } from '../ledger';
 import { budgetStates } from './budgets';
@@ -272,15 +272,16 @@ export function insights(data: LedgerData, today: ISODate): Insight[] {
   if (data.txns.some((t) => t.date <= start8)) {
     const avg = byWeekday(data, start8, addDays(today, -1));
     const top = avg.indexOf(Math.max(...avg));
-    const mean = avg.reduce((s, v) => s + v, 0) / 7;
-    if (avg[top]! > mean * 1.4) {
+    const total = avg.reduce((s, v) => s + v, 0);
+    // 40% above the mean day, compared as whole numbers: top > 1.4 × total ÷ 7.
+    if (avg[top]! * 5 > total) {
       const name = formatWeekday(nextWeekday(today, top));
       out.push({
         id: `weekday:${top}`,
         tone: 'neutral',
         icon: 'calendar',
         title: `${name}s cost the most: ${money(avg[top]!)} on average`,
-        body: `Against ${money(Math.round(mean))} on an average day over the last eight weeks.`,
+        body: `Against ${money(divide(total, 7))} on an average day over the last eight weeks.`,
       });
     }
   }

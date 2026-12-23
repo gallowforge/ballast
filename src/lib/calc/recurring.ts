@@ -1,5 +1,5 @@
 import { addDays, addMonths, diffDays, type ISODate } from '../dates';
-import type { Minor } from '../money/money';
+import { divide, scale, type Minor } from '../money/money';
 import type { LedgerData, Recurring, Unit } from '../model';
 
 /** The n-th occurrence (0-based) of a schedule. Months clamp to short months but keep the anchor day. */
@@ -37,17 +37,17 @@ export function nextDue(r: Recurring, date: ISODate): ISODate | null {
 
 /** What it costs per month on average, in its own minor units. */
 export function monthlyEquivalent(r: Pick<Recurring, 'amount' | 'every' | 'unit'>): Minor {
-  const every = Math.max(1, r.every);
-  if (r.unit === 'week') return Math.round((r.amount * 52) / 12 / every);
-  if (r.unit === 'year') return Math.round(r.amount / 12 / every);
-  return Math.round(r.amount / every);
+  const every = Math.max(1, Math.trunc(r.every) || 1);
+  if (r.unit === 'week') return scale(r.amount, 52, 12 * every);
+  if (r.unit === 'year') return divide(r.amount, 12 * every);
+  return divide(r.amount, every);
 }
 
 export function yearlyEquivalent(r: Pick<Recurring, 'amount' | 'every' | 'unit'>): Minor {
-  const every = Math.max(1, r.every);
-  if (r.unit === 'week') return Math.round((r.amount * 52) / every);
-  if (r.unit === 'year') return Math.round(r.amount / every);
-  return Math.round((r.amount * 12) / every);
+  const every = Math.max(1, Math.trunc(r.every) || 1);
+  if (r.unit === 'week') return scale(r.amount, 52, every);
+  if (r.unit === 'year') return divide(r.amount, every);
+  return scale(r.amount, 12, every);
 }
 
 /** "every month", "every 2 weeks", "every year". */

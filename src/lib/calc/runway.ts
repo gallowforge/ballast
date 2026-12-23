@@ -1,5 +1,5 @@
 import { addDays, addMonths, cycleOf, maxDate, minDate, type ISODate } from '../dates';
-import type { Minor } from '../money/money';
+import { divide, type Minor } from '../money/money';
 import type { Account, LedgerData } from '../model';
 import { activeAccounts, savingsAccounts, toBase, totalOf } from '../ledger';
 import { paydays, salaryPaid } from './cycle';
@@ -85,7 +85,7 @@ export function averageBurn(data: LedgerData, today: ISODate): { burn: Minor; mo
     total += spending(data, c.start, c.end) - income(data, c.start, c.end);
     months++;
   }
-  return { burn: months ? Math.round(total / months) : 0, months };
+  return { burn: months ? divide(total, months) : 0, months };
 }
 
 export function runway(data: LedgerData, today: ISODate, opts: RunwayOptions = {}): Runway {
@@ -222,7 +222,7 @@ function salaryTarget(
   const otherFlows = until.filter((e) => e.kind !== 'salary').reduce((s, e) => s + e.delta, 0);
   const balanceAt = start + otherFlows - periods * amount;
   const sustainable =
-    periods > 0 ? Math.max(0, Math.floor((start - floor + otherFlows) / periods)) : null;
+    periods > 0 ? Math.max(0, divide(start - floor + otherFlows, periods, 'floor')) : null;
   const periodsShort =
     runOut && runOut <= target.date
       ? days.filter((d) => d >= runOut && d <= target.date).length
@@ -311,7 +311,7 @@ function averageRunway(
       periods: n,
       status: balanceAt >= floor ? 'reaches' : 'short',
       surplus: balanceAt - floor,
-      sustainable: n > 0 ? Math.max(0, Math.floor((start - floor) / n)) : null,
+      sustainable: n > 0 ? Math.max(0, divide(start - floor, n, 'floor')) : null,
       periodsShort: runOut && runOut <= target.date ? Math.max(0, n - periods) : 0,
     };
   }

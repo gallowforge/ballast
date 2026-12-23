@@ -1,5 +1,5 @@
 import { addDays, addMonths, cycleOf, diffDays, type Cycle, type ISODate } from '../dates';
-import type { Minor } from '../money/money';
+import { divide, scale, type Minor } from '../money/money';
 import type { Account, LedgerData, Salary, Txn } from '../model';
 import { activeAccounts, spendingAccounts, toBase } from '../ledger';
 import { occurrences } from './recurring';
@@ -129,7 +129,7 @@ export function cycleSummary(data: LedgerData, today: ISODate): CycleSummary {
   }
 
   const safe = Math.max(0, left - billsAhead);
-  const perDay = Math.floor(safe / Math.max(1, daysLeft));
+  const perDay = divide(safe, Math.max(1, daysLeft), 'floor');
 
   // Pace and projection look at everyday spending only: fixed bills land on their own dates and
   // would otherwise make the start of every month look like overspending.
@@ -145,7 +145,7 @@ export function cycleSummary(data: LedgerData, today: ISODate): CycleSummary {
       fixedPosted += t.base;
   const flexSpent = spent - fixedPosted;
   const flexBudget = allowance + extra - fixedPosted - billsAhead;
-  const pace = allowance ? flexSpent - Math.round((flexBudget * daysGone) / cycle.days) : 0;
+  const pace = allowance ? flexSpent - scale(flexBudget, daysGone, cycle.days) : 0;
 
   const actual: DayPoint[] = [];
   let run = allowance;
@@ -154,11 +154,13 @@ export function cycleSummary(data: LedgerData, today: ISODate): CycleSummary {
     actual.push({ date: d, value: run });
   }
 
-  const avg = flexSpent / Math.max(1, daysGone);
-  const projectedEnd = Math.round(left - billsAhead - avg * (daysLeft - 1));
+  // The everyday average is never held as a fraction: each figure that depends on it multiplies
+  // first and divides once, in whole minor units.
+  const gone = Math.max(1, daysGone);
+  const projectedEnd = left - billsAhead - scale(flexSpent, daysLeft - 1, gone);
   let runsOutOn: ISODate | null = null;
-  if (allowance && avg > 0 && projectedEnd < 0) {
-    const days = Math.floor(Math.max(0, left - billsAhead) / avg);
+  if (allowance && flexSpent > 0 && projectedEnd < 0) {
+    const days = scale(Math.max(0, left - billsAhead), gone, flexSpent, 'floor');
     runsOutOn = addDays(today, days);
     if (runsOutOn > cycle.end) runsOutOn = null;
   }

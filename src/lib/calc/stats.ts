@@ -1,5 +1,5 @@
 import { addDays, eachDay, weekday, type Cycle } from '../dates';
-import type { Minor } from '../money/money';
+import { divide, type Minor } from '../money/money';
 import type { ISODate, LedgerData, Txn } from '../model';
 
 export type TxnFilter = (t: Txn) => boolean;
@@ -67,7 +67,7 @@ export function byWeekday(data: LedgerData, start: ISODate, end: ISODate): Minor
     totals[w]! += v;
     counts[w]! += 1;
   }
-  return totals.map((t, i) => (counts[i] ? Math.round(t / counts[i]!) : 0));
+  return totals.map((t, i) => (counts[i] ? divide(t, counts[i]!) : 0));
 }
 
 export interface CashflowRow {
@@ -117,7 +117,7 @@ export function median(values: readonly number[]): number {
   if (!values.length) return 0;
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
-  return s.length % 2 ? s[mid]! : Math.round((s[mid - 1]! + s[mid]!) / 2);
+  return s.length % 2 ? s[mid]! : divide(s[mid - 1]! + s[mid]!, 2);
 }
 
 /** Days in a range, inclusive. */

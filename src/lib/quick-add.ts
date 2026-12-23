@@ -109,9 +109,8 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
   }
   if (amountText === null) return null;
   const exp = currency(code ?? base).exp;
-  const amount =
-    parseMinor(amountText, exp) ??
-    parseMinor(Number(amountText.replace(/,/g, '')).toFixed(exp), exp);
+  // More decimals than the currency has ("4.505" in dollars) round half up, as a statement's do.
+  const amount = parseMinor(amountText, exp, true);
   if (!amount || amount <= 0) return null;
   const phrase = words.join(' ');
   const kind = income ? 'income' : 'expense';

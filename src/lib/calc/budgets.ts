@@ -1,5 +1,5 @@
 import { addMonths, cycleOf, diffDays, type Cycle, type ISODate } from '../dates';
-import type { Minor } from '../money/money';
+import { divide, type Minor } from '../money/money';
 import { exponent } from '../money/currency';
 import type { Budget, LedgerData } from '../model';
 import { spending } from './stats';
@@ -66,7 +66,7 @@ export function budgetState(data: LedgerData, b: Budget, today: ISODate): Budget
     elapsed,
     used,
     status,
-    perDayLeft: left > 0 ? Math.floor(left / daysLeft) : 0,
+    perDayLeft: left > 0 ? divide(left, Math.max(1, daysLeft), 'floor') : 0,
   };
 }
 
@@ -118,5 +118,5 @@ export function suggestBudget(
     months++;
   }
   if (!months) return 0;
-  return Math.ceil(total / months / unit) * unit;
+  return divide(total, months * unit, 'ceil') * unit;
 }

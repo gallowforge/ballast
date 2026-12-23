@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { formatShort, ordinal, plural, today as todayISO } from '@/lib/dates';
 import { formatMoney } from '@/lib/money/money';
 import { CURRENCIES, currency } from '@/lib/money/currency';
-import { isRate } from '@/lib/money/fx';
+import { normalizeRate } from '@/lib/money/fx';
 import { CATEGORY_ICONS } from '@/lib/icons';
 import { balances } from '@/lib/ledger';
 import { backupFileName, backupJSON, mergeData, parseBackup, transactionsCSV } from '@/lib/backup';
@@ -278,11 +278,13 @@ export default function SettingsScreen() {
           class="mt-3 grid grid-cols-[7rem_1fr_auto] gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!isRate(rateValue) || rateCode === base) return;
-            apply(setRate(rateCode, rateValue.trim(), todayISO()), 'Rate');
+            // The rate is saved, and shown back, in one plain form: "0,92" as "0.92".
+            const rate = normalizeRate(rateValue);
+            if (!rate || rateCode === base) return;
+            apply(setRate(rateCode, rate, todayISO()), 'Rate');
             setRateValue('');
             toast({
-              message: `Saved: 1 ${rateCode} = ${rateValue.trim()} ${currency(base).label}`,
+              message: `Saved: 1 ${rateCode} = ${rate} ${currency(base).label}`,
               tone: 'good',
             });
           }}
@@ -307,7 +309,7 @@ export default function SettingsScreen() {
             value={rateValue}
             onInput={(e) => setRateValue((e.target as HTMLInputElement).value)}
           />
-          <button type="submit" class="btn btn-soft" disabled={!isRate(rateValue)}>
+          <button type="submit" class="btn btn-soft" disabled={!normalizeRate(rateValue)}>
             Save
           </button>
         </form>

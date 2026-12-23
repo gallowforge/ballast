@@ -3,7 +3,7 @@
  * saves the result and keeps the previous version for undo.
  */
 import { cycleOf, type ISODate } from '../dates';
-import { convert } from '../money/fx';
+import { cross, normalizeRate } from '../money/fx';
 import type { Minor } from '../money/money';
 import { uid } from '../ids';
 import { rateFor, toBase } from '../ledger';
@@ -51,23 +51,14 @@ export function completeTxn(data: LedgerData, input: TxnInput): Txn {
     const to = accountCurrency(data, txn.toAccountId);
     if (to === cur) txn.toAmount = txn.amount;
     else {
+      // One exact step from one account's currency to the other's, rounded once.
       const rFrom = rateFor(data, cur);
       const rTo = rateFor(data, to);
-      const inBase = rFrom ? convert(txn.amount, cur, data.settings.base, rFrom) : null;
-      txn.toAmount =
-        inBase !== null && rTo
-          ? (convert(inBase, data.settings.base, to, invertRate(rTo)) ?? txn.amount)
-          : txn.amount;
+      txn.toAmount = (rFrom && rTo ? cross(txn.amount, cur, to, rFrom, rTo) : null) ?? txn.amount;
     }
   }
   if (txn.kind === 'transfer') delete txn.categoryId;
   return txn;
-}
-
-/** 1 / rate as a decimal string with 8 decimals. */
-export function invertRate(rate: string): string {
-  const v = 1 / Number(rate);
-  return Number.isFinite(v) ? v.toFixed(8) : '1';
 }
 
 export const addTxn =
@@ -209,7 +200,11 @@ export const setSettings =
 
 export const setRate =
   (code: string, rate: string, on: ISODate): Op =>
-  (d) => ({ ...d, rates: { ...d.rates, [code]: { rate, on } } });
+  (d) => {
+    // Stored in one plain form ("0,92" as "0.92"), so a saved rate can be read only one way.
+    const clean = normalizeRate(rate);
+    return clean ? { ...d, rates: { ...d.rates, [code]: { rate: clean, on } } } : d;
+  };
 
 export const removeRate =
   (code: string): Op =>
@@ -407,20 +402,21 @@ export function catchUp(data: LedgerData, today: ISODate): { data: LedgerData; p
   return { data: next, posted };
 }
 
-/** An amount in one account's currency expressed in another's, through the base currency. */
+/** An amount in one account's currency expressed in another's, at the two accounts' rates. */
 function between(data: LedgerData, minor: Minor, fromAccount: string, toAccount: string): Minor {
   const from = accountCurrency(data, fromAccount);
   const to = accountCurrency(data, toAccount);
-  if (from === to) return minor;
-  const inBase = toBase(data, minor, from);
-  return inBase === null ? minor : convertFromBase(data, inBase, toAccount);
+  const rFrom = rateFor(data, from);
+  const rTo = rateFor(data, to);
+  return (rFrom && rTo ? cross(minor, from, to, rFrom, rTo) : null) ?? minor;
 }
 
+/** An amount in the main currency expressed in an account's own: divided by its rate, exactly. */
 function convertFromBase(data: LedgerData, baseAmount: Minor, accountId: string): Minor {
   const cur = accountCurrency(data, accountId);
   const rate = rateFor(data, cur);
   if (cur === data.settings.base || !rate) return baseAmount;
-  return convert(baseAmount, data.settings.base, cur, invertRate(rate)) ?? baseAmount;
+  return cross(baseAmount, data.settings.base, cur, '1', rate) ?? baseAmount;
 }
 
 /** Marks a manual recurring item as paid today (or on its due date). */

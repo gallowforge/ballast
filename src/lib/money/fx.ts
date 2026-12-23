@@ -1,25 +1,44 @@
 import { currency } from './currency';
-import type { Minor } from './money';
+import { normalizeNumber, type Minor } from './money';
 
 /**
  * Exchange rates are kept as decimal strings ("0.9215" = 1 USD is 0.9215 EUR) and applied with
- * BigInt, so a conversion is exact up to the final rounding (half away from zero).
+ * BigInt, so a conversion is exact up to its one final rounding (half away from zero). A rate is
+ * never inverted or multiplied on its own: converting against a rate divides by it exactly.
  */
 export interface Fraction {
   num: bigint;
   den: bigint;
 }
 
+/**
+ * Reads a typed rate with the same rules as a typed amount: "0.9215", "0,9215", "1,234.5",
+ * Arabic-Indic digits. Null for zero, a sign, more than twelve decimals, or anything else.
+ */
 export function parseRate(input: string): Fraction | null {
-  const s = input.trim().replace(/,/g, '');
-  const m = /^(\d*)(?:\.(\d+))?$/.exec(s);
-  if (!m || (m[1] === '' && !m[2])) return null;
+  const m = /^(\d*)(?:\.(\d*))?$/.exec(normalizeNumber(input));
+  if (!m || (!m[1] && !m[2])) return null;
   const whole = m[1] || '0';
   const frac = m[2] ?? '';
-  if (frac.length > 12) return null;
+  if (frac.length > 12 || whole.length > 15) return null;
   const num = BigInt(whole + frac);
   if (num === 0n) return null;
   return { num, den: 10n ** BigInt(frac.length) };
+}
+
+/**
+ * The rate as it is stored and shown back: plain digits and a decimal point ("0,92" becomes
+ * "0.92", "1,234.50" becomes "1234.5"), so what was saved can be read only one way. Null when the
+ * text is not a rate.
+ */
+export function normalizeRate(input: string): string | null {
+  const r = parseRate(input);
+  if (!r) return null;
+  const places = r.den.toString().length - 1;
+  const digits = r.num.toString().padStart(places + 1, '0');
+  const whole = places ? digits.slice(0, -places) : digits;
+  const frac = places ? digits.slice(-places).replace(/0+$/, '') : '';
+  return frac ? `${whole}.${frac}` : whole;
 }
 
 function divRound(n: bigint, d: bigint): bigint {
@@ -30,16 +49,43 @@ function divRound(n: bigint, d: bigint): bigint {
   return neg ? -q : q;
 }
 
-/** Converts `minor` units of `from` into minor units of `to` at `rate` (to per one from). */
+/** A BigInt result as minor units, or null when it does not fit a safe integer. */
+function toMinor(n: bigint): Minor | null {
+  const out = Number(n);
+  return Number.isSafeInteger(out) ? out : null;
+}
+
+/**
+ * Converts `minor` units of `from` into minor units of `to` at `rate` (to per one from). Null for
+ * a bad rate, or for a result too large to hold exactly.
+ */
 export function convert(minor: Minor, from: string, to: string, rate: string): Minor | null {
   if (from === to) return minor;
-  const r = parseRate(rate);
-  if (!r) return null;
+  return cross(minor, from, to, rate, '1');
+}
+
+/**
+ * Converts between two currencies whose rates are both quoted against a third (the main
+ * currency): `fromRate` is main per one `from`, `toRate` is main per one `to`. The amount is
+ * multiplied by one rate and divided by the other as whole numbers and rounded once, so a transfer
+ * between two foreign accounts is not rounded on its way through the main currency.
+ */
+export function cross(
+  minor: Minor,
+  from: string,
+  to: string,
+  fromRate: string,
+  toRate: string,
+): Minor | null {
+  if (from === to) return minor;
+  const a = parseRate(fromRate);
+  const b = parseRate(toRate);
+  if (!a || !b || !Number.isSafeInteger(minor)) return null;
   const fe = currency(from).exp;
   const te = currency(to).exp;
-  const n = BigInt(minor) * r.num * 10n ** BigInt(te);
-  const d = r.den * 10n ** BigInt(fe);
-  return Number(divRound(n, d));
+  const n = BigInt(minor) * a.num * b.den * 10n ** BigInt(te);
+  const d = a.den * b.num * 10n ** BigInt(fe);
+  return toMinor(divRound(n, d));
 }
 
 /**
