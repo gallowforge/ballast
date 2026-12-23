@@ -50,6 +50,9 @@ const LEADING = [
   /^(POS|ECOM|E-COM|E-COMMERCE|ONLINE|CONTACTLESS|APPLE ?PAY|GOOGLE ?PAY|SAMSUNG ?PAY)\b[\s:-]*/,
   /^(PURCHASE|PURCHASES|PAYMENT|PMT|PAY)\b[\s:-]*/,
   /^(DIRECT DEBIT|STANDING ORDER|DEBIT ORDER|BILL PAYMENT)\b[\s:-]*/,
+  // The same opening words on statements in German, French, Spanish, Portuguese, Italian and
+  // Dutch.
+  /^(KARTENZAHLUNG|LASTSCHRIFT|DAUERAUFTRAG|PAIEMENT PAR CARTE|PAIEMENT CB|PRLV SEPA|PRLV|CARTE|CB|COMPRA CON TARJETA|COMPRA TARJETA|COMPRA CARTAO|COMPRA|PAGO CON TARJETA|PAGAMENTO CARTA|PAGAMENTO|BETAALAUTOMAAT|PINBETALING)\b[\s:-]*/,
   // The card network a line may open with: the worldwide ones, then national networks whose
   // names are no shop's name (so "Maestro Pizza" keeps its first word).
   /^(VISA|MASTERCARD|MASTER CARD|MC|UNIONPAY|BANCONTACT|DANKORT|EFTPOS|GIROCARD|INTERAC|KNET|RUPAY)\b[\s:-]*/,
@@ -115,11 +118,21 @@ export function cleanPayee(raw: string): string {
   return titleCase(s.slice(0, 48)).trim();
 }
 
-/** Uppercase letters and spaces only: the key rules match against. */
+/**
+ * Uppercase letters and spaces only, in any script: the key rules match against. Digits and
+ * punctuation go, so "Café 24" and "CAFE-24" share a key with "Cafe".
+ */
 export function merchantKey(raw: string): string {
-  return cleanPayee(raw)
-    .toUpperCase()
-    .replace(/[^A-Z&\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    cleanPayee(raw)
+      .normalize('NFD')
+      // Accents on Latin, Greek and Cyrillic letters only: in other scripts a mark is part of the
+      // letter.
+      .replace(/(?<=[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}])\p{M}+/gu, '')
+      .normalize('NFC')
+      .toUpperCase()
+      .replace(/[^\p{L}&\s]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }

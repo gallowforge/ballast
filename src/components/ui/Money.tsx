@@ -31,7 +31,12 @@ export function Money({
     <span class={`money ${colour} ${cls}`}>
       {p.sign}
       {p.whole}
-      {p.fraction && <span class="f">.{p.fraction}</span>}
+      {p.fraction && (
+        <span class="f">
+          {p.decimal}
+          {p.fraction}
+        </span>
+      )}
       {unit && <span class="u">{p.unit}</span>}
     </span>
   );

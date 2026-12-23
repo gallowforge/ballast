@@ -1,6 +1,6 @@
 import { addDays, weekday, type ISODate } from './dates';
 import { currency, isCurrency } from './money/currency';
-import { parseMinor, type Minor } from './money/money';
+import { asciiDigits, numberStyle, parseTyped, type Minor } from './money/money';
 import type { LedgerData } from './model';
 import { categorize } from './import/categorize';
 import { titleCase } from './import/clean';
@@ -17,6 +17,14 @@ export interface QuickAdd {
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
+const SYMBOLS = '[$€£¥₹₩₺₱₫₦฿]';
+const SYMBOL = new RegExp(`^${SYMBOLS}$`);
+// An amount as one word: a sign, a symbol before or after, digits with whatever marks the
+// reader's language puts between them ("1,234.50", "1.234,50", "1'234.50"), or a code stuck on.
+const NUMBER = new RegExp(
+  `^([+-])?(${SYMBOLS})?(\\d[\\d.,'\u2019\u066B\u066C]*|[.,]\\d+)(${SYMBOLS}|[a-z]{2,3})?$`,
+);
+
 /** Codes whose money is written with a plain "$". */
 const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'TWD', 'MXN', 'COP']);
 
@@ -32,7 +40,7 @@ function currencyWord(word: string, base: string): string | undefined {
     case 'euros':
       return 'EUR';
     case '£':
-      return 'GBP';
+      return base === 'EGP' ? 'EGP' : 'GBP';
     case '¥':
     case 'yen':
       return base === 'CNY' ? 'CNY' : 'JPY';
@@ -40,6 +48,16 @@ function currencyWord(word: string, base: string): string | undefined {
       return 'INR';
     case '₩':
       return 'KRW';
+    case '₺':
+      return 'TRY';
+    case '₱':
+      return 'PHP';
+    case '₫':
+      return 'VND';
+    case '₦':
+      return 'NGN';
+    case '฿':
+      return 'THB';
   }
   const code = word.toUpperCase();
   return /^[A-Z]{3}$/.test(code) && isCurrency(code) ? code : undefined;
@@ -51,7 +69,11 @@ function currencyWord(word: string, base: string): string | undefined {
  * and pick the category through your rules and known merchants.
  */
 export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): QuickAdd | null {
-  const tokens = text.trim().split(/\s+/).filter(Boolean);
+  // Digits of any script, and where the reader's language groups thousands with a space
+  // ("1 234,50"), the number as one word.
+  let line = asciiDigits(text);
+  if (/\s/.test(numberStyle().group)) line = line.replace(/(?<=\d)\s(?=\d{3}(?!\d))/g, '');
+  const tokens = line.trim().split(/\s+/).filter(Boolean);
   if (!tokens.length) return null;
   let amountText: string | null = null;
   let income = false;
@@ -62,12 +84,12 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
   for (const raw of tokens) {
     const t = raw.toLowerCase();
     // A currency symbol on its own before the amount ("$ 12 lunch", "€ 3.50 snacks").
-    if (amountText === null && !code && /^[$€£¥₹₩]$/.test(t)) {
+    if (amountText === null && !code && SYMBOL.test(t)) {
       code = currencyWord(t, base);
       continue;
     }
     // An amount, with a currency symbol before or after it, or a code stuck to it ("12.99usd").
-    const num = /^([+-])?([$€£¥₹₩])?(\d[\d,]*(?:\.\d+)?|\.\d+)([$€£¥₹₩]|[a-z]{2,3})?$/.exec(t);
+    const num = NUMBER.exec(t);
     if (num && amountText === null) {
       const named = num[2] ?? num[4];
       const namedCode = named ? currencyWord(named, base) : undefined;
@@ -110,7 +132,7 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
   if (amountText === null) return null;
   const exp = currency(code ?? base).exp;
   // More decimals than the currency has ("4.505" in dollars) round half up, as a statement's do.
-  const amount = parseMinor(amountText, exp, true);
+  const amount = parseTyped(amountText, exp, true);
   if (!amount || amount <= 0) return null;
   const phrase = words.join(' ');
   const kind = income ? 'income' : 'expense';

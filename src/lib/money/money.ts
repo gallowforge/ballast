@@ -4,11 +4,23 @@ import { currency } from './currency';
 export type Minor = number;
 
 const GROUP = /\B(?=(\d{3})+(?!\d))/g;
-// Arabic-Indic digits (U+0660) and the Persian and Urdu ones (U+06F0), the Arabic decimal
-// separator (U+066B) and thousands separator (U+066C), and the typographic minus (U+2212) that
-// formatMinor writes. All as escapes so the source stays plain ASCII.
-const ARABIC_DIGIT = new RegExp('[\\u0660-\\u0669]', 'g');
-const PERSIAN_DIGIT = new RegExp('[\\u06F0-\\u06F9]', 'g');
+// The zero of every decimal digit script a statement or a keyboard is likely to produce:
+// Arabic-Indic, Persian and Urdu, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu,
+// Kannada, Malayalam, Thai, Lao, Tibetan, Myanmar, Khmer and full-width. All as numbers so the
+// source stays plain ASCII.
+const DIGIT_ZEROS = [
+  0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xe50, 0xed0, 0xf20,
+  0x1040, 0x17e0, 0xff10,
+];
+const OTHER_DIGIT = new RegExp(
+  `[${DIGIT_ZEROS.map((z) => `\\u{${z.toString(16)}}-\\u{${(z + 9).toString(16)}}`).join('')}]`,
+  'gu',
+);
+// Marks that only steer the direction of text, which a right-to-left statement or keyboard adds
+// around numbers.
+const DIRECTION_MARKS = new RegExp('[\\u200E\\u200F\\u061C\\u202A-\\u202E\\u2066-\\u2069]', 'g');
+// The Arabic decimal separator (U+066B) and thousands separator (U+066C), and the typographic
+// minus (U+2212) that formatMinor writes.
 const ARABIC_DECIMAL = new RegExp('\\u066B', 'g');
 const ARABIC_GROUP = new RegExp('\\u066C', 'g');
 const MINUS = new RegExp('^\\u2212');
@@ -17,16 +29,80 @@ const APOSTROPHE = new RegExp("(?<=\\d)['\\u2019](?=\\d)", 'g');
 // Thousands in threes ("1,234,567") or the Indian layout, twos above the first three ("12,34,567").
 const COMMA_GROUPS = /^[+-]?[1-9]\d{0,2}(,\d{3})+$|^[+-]?[1-9]\d?(,\d{2})+,\d{3}$/;
 
+/** How numbers are written for the reader: the marks between thousands and before decimals. */
+export interface NumberStyle {
+  group: string;
+  decimal: string;
+  /** Thousands, then twos: 12,34,567. */
+  indian: boolean;
+}
+
+const PLAIN_STYLE: NumberStyle = { group: ',', decimal: '.', indian: false };
+let style: NumberStyle = PLAIN_STYLE;
+
+/** Sets how amounts are written from here on; with no argument, back to 1,234.50. */
+export function setNumberStyle(next: NumberStyle = PLAIN_STYLE): void {
+  style = next;
+}
+
+export function numberStyle(): NumberStyle {
+  return style;
+}
+
 /**
- * Turns what a person typed into a plain "1234.5": Arabic-Indic and Persian digits become ASCII,
- * and a comma is read as a thousands mark only where it really is one ("1,234,567", "12,34,567").
- * "1,5" and "12,50" are decimal commas, and "1.234,5" is the European layout.
+ * How these languages write numbers: 1,234.50 (en), 1.234,50 (de), 1 234,50 (fr), 1'234.50
+ * (de-CH), 12,34,567.50 (en-IN). Always with the digits 0 to 9, whatever the language's own.
  */
-export function normalizeNumber(input: string): string {
-  let s = input
+export function numberStyleFor(locales: readonly string[]): NumberStyle {
+  try {
+    const parts = new Intl.NumberFormat([...locales], {
+      numberingSystem: 'latn',
+      minimumFractionDigits: 1,
+    }).formatToParts(1234567.5);
+    const whole = parts.filter((p) => p.type === 'integer').map((p) => p.value);
+    const group = parts.find((p) => p.type === 'group')?.value ?? PLAIN_STYLE.group;
+    const decimal = parts.find((p) => p.type === 'decimal')?.value ?? PLAIN_STYLE.decimal;
+    if (group === decimal || /\d/.test(group + decimal)) return PLAIN_STYLE;
+    return { group, decimal, indian: whole.length === 3 && whole[1]!.length === 2 };
+  } catch {
+    return PLAIN_STYLE;
+  }
+}
+
+/** "1234567" with the reader's thousands marks. */
+function grouped(whole: string): string {
+  if (!style.indian || whole.length <= 3) return whole.replace(GROUP, style.group);
+  const head = whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, style.group);
+  return `${head}${style.group}${whole.slice(-3)}`;
+}
+
+/**
+ * Digits of any script as 0 to 9, without the invisible marks that steer text direction: Arabic,
+ * Persian, Devanagari, Thai and full-width digits all become plain ones. Everything else is left
+ * as it is.
+ */
+export function asciiDigits(text: string): string {
+  return text.replace(DIRECTION_MARKS, '').replace(OTHER_DIGIT, (d) => {
+    const cp = d.codePointAt(0)!;
+    return String(cp - DIGIT_ZEROS.findLast((z) => z <= cp)!);
+  });
+}
+
+// Dots that group thousands: 1.234 and 1.234.567.
+const DOT_GROUPS = /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/;
+
+/**
+ * Turns a written number into a plain "1234.5": digits of any script become ASCII, and a comma is
+ * read as a thousands mark only where it really is one ("1,234,567", "12,34,567"). "1,5" and
+ * "12,50" are decimal commas, and "1.234,5" is the European layout.
+ *
+ * With `commaDecimal`, for a reader whose own language writes decimals with a comma, the two
+ * marks swap roles where a number could be read either way: "1,500" is one and a half, and
+ * "1.500" is fifteen hundred.
+ */
+export function normalizeNumber(input: string, commaDecimal = false): string {
+  let s = asciiDigits(input)
     .trim()
-    .replace(ARABIC_DIGIT, (d) => String(d.charCodeAt(0) - 0x660))
-    .replace(PERSIAN_DIGIT, (d) => String(d.charCodeAt(0) - 0x6f0))
     .replace(ARABIC_DECIMAL, '.')
     .replace(ARABIC_GROUP, ',')
     .replace(MINUS, '-')
@@ -34,13 +110,14 @@ export function normalizeNumber(input: string): string {
     .replace(APOSTROPHE, '');
   const lastComma = s.lastIndexOf(',');
   const lastDot = s.lastIndexOf('.');
+  const commas = (s.match(/,/g) ?? []).length;
   if (lastComma >= 0 && lastDot >= 0) {
     s = lastComma > lastDot ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   } else if (lastComma >= 0) {
     // "1,500" groups thousands; "0,500" cannot, so its comma is a decimal point.
-    if (COMMA_GROUPS.test(s)) s = s.replace(/,/g, '');
-    else if ((s.match(/,/g) ?? []).length === 1) s = s.replace(',', '.');
-  }
+    if (commas === 1 && (commaDecimal || !COMMA_GROUPS.test(s))) s = s.replace(',', '.');
+    else if (COMMA_GROUPS.test(s)) s = s.replace(/,/g, '');
+  } else if (commaDecimal && DOT_GROUPS.test(s)) s = s.replace(/\./g, '');
   return s;
 }
 
@@ -68,7 +145,19 @@ export function digitsToMinor(
  * the extra decimals round half away from zero ("1.005" is 1.01).
  */
 export function parseMinor(input: string, exp: number, round = false): Minor | null {
-  const s = normalizeNumber(input);
+  return fromPlain(normalizeNumber(input), exp, round);
+}
+
+/**
+ * Parses an amount a person typed, read the way their own language writes numbers: where commas
+ * are the decimal mark, "1,500" is one and a half and "1.500" is fifteen hundred. Anything a file
+ * or a stored value holds goes through parseMinor instead, which never depends on the reader.
+ */
+export function parseTyped(input: string, exp: number, round = false): Minor | null {
+  return fromPlain(normalizeNumber(input, style.decimal === ','), exp, round);
+}
+
+function fromPlain(s: string, exp: number, round: boolean): Minor | null {
   const m = /^([+-])?(\d*)(?:\.(\d*))?$/.exec(s);
   if (!m) return null;
   const [, sign, whole = '', frac = ''] = m;
@@ -81,7 +170,7 @@ export function parseMinor(input: string, exp: number, round = false): Minor | n
 
 /** Parses what a person typed in an amount field. Never negative, never zero. */
 export function parseAmountInput(input: string, code: string): Minor | null {
-  const n = parseMinor(input, currency(code).exp);
+  const n = parseTyped(input, currency(code).exp);
   if (n === null || n <= 0) return null;
   return n;
 }
@@ -93,7 +182,11 @@ export interface FormatOptions {
   group?: boolean;
 }
 
-/** "1,234.50" for 123450 at two decimals. Exact: built from the integer, not from a float. */
+/**
+ * "1,234.50" for 123450 at two decimals, with the reader's own marks ("1.234,50", "1 234,50").
+ * Exact: built from the integer, not from a float. Without grouping it is the plain form a file
+ * or an input field wants, always with a dot: "1234.50".
+ */
 export function formatMinor(minor: Minor, exp: number, opts: FormatOptions = {}): string {
   const { sign = 'auto', group = true } = opts;
   const neg = minor < 0;
@@ -101,8 +194,8 @@ export function formatMinor(minor: Minor, exp: number, opts: FormatOptions = {})
   const digits = String(abs).padStart(exp + 1, '0');
   let whole = exp ? digits.slice(0, -exp) : digits;
   const frac = exp ? digits.slice(-exp) : '';
-  if (group) whole = whole.replace(GROUP, ',');
-  const body = frac ? `${whole}.${frac}` : whole;
+  if (group) whole = grouped(whole);
+  const body = frac ? `${whole}${group ? style.decimal : '.'}${frac}` : whole;
   if (sign === 'never') return body;
   if (neg) return `−${body}`;
   if (sign === 'always' && abs > 0) return `+${body}`;
@@ -118,6 +211,8 @@ export function formatMoney(minor: Minor, code: string, opts: FormatOptions = {}
 export interface MoneyParts {
   sign: '' | '−' | '+';
   whole: string;
+  /** The mark between whole and fraction, empty when there is no fraction. */
+  decimal: string;
   fraction: string;
   unit: string;
 }
@@ -128,8 +223,9 @@ export function moneyParts(minor: Minor, code: string, opts: FormatOptions = {})
   const text = formatMinor(minor, c.exp, opts);
   const sign = text.startsWith('−') ? '−' : text.startsWith('+') ? '+' : '';
   const body = sign ? text.slice(1) : text;
-  const [whole = '0', fraction = ''] = body.split('.');
-  return { sign, whole, fraction, unit: c.label };
+  const whole = c.exp ? body.slice(0, -c.exp - style.decimal.length) : body;
+  const fraction = c.exp ? body.slice(-c.exp) : '';
+  return { sign, whole, decimal: fraction ? style.decimal : '', fraction, unit: c.label };
 }
 
 /** The minor units in one major unit: 1, 100 or 1000. */
@@ -140,7 +236,7 @@ function unitOf(code: string): number {
 /** A count of tenths as "1.2", or "14" when the tenth is zero. */
 function tenths(n: number): string {
   const rest = n % 10;
-  return rest ? `${(n - rest) / 10}.${rest}` : String(n / 10);
+  return rest ? `${(n - rest) / 10}${style.decimal}${rest}` : String(n / 10);
 }
 
 /** A short label for chart axes: 950, 1.2k, 14k, 1.5M (in major units). */
@@ -165,7 +261,7 @@ export function formatCompact(minor: Minor, code: string): string {
 export function formatRounded(minor: Minor, code: string): string {
   const c = currency(code);
   const major = divide(Math.abs(minor), unitOf(code));
-  const body = String(major).replace(GROUP, ',');
+  const body = grouped(String(major));
   return `${minor < 0 && major > 0 ? '−' : ''}${body} ${c.label}`;
 }
 
@@ -240,3 +336,8 @@ export function floorTo(minor: Minor, step: number): Minor {
   if (step <= 1) return Math.trunc(minor);
   return minor - (minor % step);
 }
+
+// In the browser, amounts are written the way the reader's own language writes numbers. A build
+// and the tests have no window, and keep 1,234.50.
+if (typeof window !== 'undefined' && typeof navigator !== 'undefined')
+  setNumberStyle(numberStyleFor(navigator.languages?.length ? navigator.languages : []));

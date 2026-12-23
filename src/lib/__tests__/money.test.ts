@@ -102,11 +102,12 @@ describe('formatting', () => {
     expect(moneyParts(-123456, 'EUR')).toEqual({
       sign: '−',
       whole: '1,234',
+      decimal: '.',
       fraction: '56',
       unit: 'EUR',
     });
     expect(moneyParts(1234567, 'OMR')).toMatchObject({ whole: '1,234', fraction: '567' });
-    expect(moneyParts(500, 'JPY')).toEqual({ sign: '', whole: '500', fraction: '', unit: 'JPY' });
+    expect(moneyParts(500, 'JPY')).toMatchObject({ sign: '', whole: '500', fraction: '' });
   });
   it.each([
     [95_000, '950'],

@@ -1,4 +1,5 @@
-import { CONTROL_CHARS } from './csv';
+import { CONTROL_CHARS, parseCSV } from './csv';
+import { roleFor } from './detect';
 import { PdfNoTextError } from './pdf-text';
 
 /**
@@ -92,7 +93,10 @@ export function fileKind(name: string, type: string, bytes: Uint8Array): FileKin
   if (!sig && hasPdfHeader(bytes)) return 'pdf';
   const e = ext(name);
   // Text saved as UTF-16 (often a tab-separated export named .xls) is text, not a spreadsheet.
-  const utf16 = startsWith(bytes, [0xff, 0xfe]) || startsWith(bytes, [0xfe, 0xff]);
+  const utf16 =
+    startsWith(bytes, [0xff, 0xfe]) ||
+    startsWith(bytes, [0xfe, 0xff]) ||
+    (!sig && !!unmarkedUtf16(bytes));
   if (SPREADSHEET_EXT.has(e) && !utf16 && (sig || looksBinary(bytes)))
     throw new StatementFileError(FILE_MESSAGES.spreadsheet);
   if (sig || NOT_STATEMENT_EXT.has(e) || /^(image|audio|video|font|model)\//.test(type))
@@ -119,19 +123,110 @@ function looksBinary(bytes: Uint8Array): boolean {
 }
 
 /**
- * Bytes to text: UTF-8 (with or without a byte-order mark), UTF-16 with a mark, or the Windows
- * Western encoding older bank exports use. A file that decodes to mostly control characters is
- * binary, not a statement; a stray one here and there is dropped by the CSV reader.
+ * The encodings exports were saved in before UTF-8, by the language of the people who use them.
+ * The file's own headings decide which one it is; the browser's language only breaks a tie.
  */
-export function decodeText(bytes: Uint8Array): string {
+const LEGACY: [encoding: string, languages: string][] = [
+  ['windows-1252', 'en fr de es pt it nl sv da nb no fi is id ms'],
+  ['shift_jis', 'ja'],
+  ['gb18030', 'zh'],
+  ['big5', 'zh-tw zh-hk zh-hant'],
+  ['euc-kr', 'ko'],
+  ['windows-1251', 'ru uk bg sr mk be'],
+  ['windows-1250', 'pl cs sk hu ro hr sl'],
+  ['windows-1256', 'ar fa ur'],
+  ['windows-1253', 'el'],
+  ['windows-1254', 'tr az'],
+  ['windows-1255', 'he'],
+  ['windows-1257', 'lt lv et'],
+  ['windows-1258', 'vi'],
+  ['windows-874', 'th'],
+];
+
+function browserLanguages(): readonly string[] {
+  const nav = typeof navigator === 'undefined' ? undefined : navigator;
+  return nav?.languages?.length ? nav.languages : nav?.language ? [nav.language] : [];
+}
+
+/** How many different columns the best heading row names, reading the text as a table. */
+function headingScore(text: string): number {
+  let best = 0;
+  for (const row of parseCSV(text.slice(0, 8192)).slice(0, 40))
+    best = Math.max(best, new Set(row.map(roleFor).filter(Boolean)).size);
+  return best;
+}
+
+/** UTF-16 saved without a byte-order mark: every other byte of plain text is zero. */
+function unmarkedUtf16(bytes: Uint8Array): 'utf-16le' | 'utf-16be' | null {
+  const n = Math.min(bytes.length & ~1, 4096);
+  if (n < 8) return null;
+  let even = 0;
+  let odd = 0;
+  for (let i = 0; i < n; i += 2) {
+    if (bytes[i] === 0) even++;
+    if (bytes[i + 1] === 0) odd++;
+  }
+  const pairs = n / 2;
+  if (odd > pairs * 0.6 && even < pairs * 0.1) return 'utf-16le';
+  if (even > pairs * 0.6 && odd < pairs * 0.1) return 'utf-16be';
+  return null;
+}
+
+/**
+ * Text that is not UTF-8, in the encoding under which it reads as a statement: the one whose
+ * heading row names the most columns. With no headings to go by, the encoding that goes with the
+ * browser's language, and failing that the Western one.
+ */
+function decodeLegacy(bytes: Uint8Array, languages: readonly string[]): string {
+  const sample = bytes.subarray(0, SAMPLE);
+  const tags = languages.map((l) => l.toLowerCase());
+  // The position of the first language an encoding serves, exact tags ("zh-tw") before bare
+  // languages ("zh"); encodings for none of the reader's languages come last, in list order.
+  const rank = (langs: string) => {
+    const mine = langs.split(' ');
+    const at = tags.findIndex((t) => mine.includes(t) || mine.includes(t.split('-')[0]!));
+    const exact = tags.some((t) => mine.includes(t));
+    return at < 0 ? tags.length + 1 : at - (exact ? 0.5 : 0);
+  };
+  const order = LEGACY.map(([encoding, langs], i) => ({ encoding, rank: rank(langs), i })).sort(
+    (a, b) => a.rank - b.rank || a.i - b.i,
+  );
+  let best: { encoding: string; score: number } | undefined;
+  for (const { encoding } of order) {
+    let text: string;
+    try {
+      // As a stream, so a sample that ends in the middle of a character is not an error.
+      text = new TextDecoder(encoding, { fatal: true }).decode(sample, { stream: true });
+    } catch {
+      continue; // not valid in this encoding, or one this browser does not carry
+    }
+    const score = headingScore(text);
+    if (!best || score > best.score) best = { encoding, score };
+  }
+  return new TextDecoder(best?.encoding ?? 'windows-1252').decode(bytes);
+}
+
+/**
+ * Bytes to text: UTF-8 (with or without a byte-order mark), UTF-16 (with or without one), or one
+ * of the older encodings bank exports are still saved in around the world: Western, Central
+ * European, Cyrillic, Greek, Turkish, Hebrew, Arabic, Baltic, Vietnamese, Thai, Japanese, Chinese
+ * and Korean. A file that decodes to mostly control characters is binary, not a statement; a stray
+ * one here and there is dropped by the CSV reader.
+ */
+export function decodeText(
+  bytes: Uint8Array,
+  languages: readonly string[] = browserLanguages(),
+): string {
   let text: string;
+  const unmarked = unmarkedUtf16(bytes);
   if (startsWith(bytes, [0xff, 0xfe])) text = new TextDecoder('utf-16le').decode(bytes);
   else if (startsWith(bytes, [0xfe, 0xff])) text = new TextDecoder('utf-16be').decode(bytes);
+  else if (unmarked) text = new TextDecoder(unmarked).decode(bytes);
   else {
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
-      text = new TextDecoder('windows-1252').decode(bytes);
+      text = decodeLegacy(bytes, languages);
     }
   }
   if (binaryShare(text)) throw new StatementFileError(FILE_MESSAGES.notStatement);

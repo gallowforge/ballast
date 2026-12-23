@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'preact/hooks';
-import { cycleAt, formatMonth, formatShort, formatWeekday, addDays, type Cycle } from '@/lib/dates';
+import {
+  cycleAt,
+  formatMonth,
+  formatShort,
+  formatWeekday,
+  addDays,
+  weekStart,
+  type Cycle,
+} from '@/lib/dates';
 import { formatMinor, formatMoney } from '@/lib/money/money';
 import { currency } from '@/lib/money/currency';
 import { insights } from '@/lib/calc/insights';
@@ -244,7 +252,9 @@ export default function InsightsScreen() {
               <li key={p.payee} class="border-line flex items-baseline gap-3 border-b py-2.5">
                 <span class="figure text-gold-ink w-6 text-[1.2rem]">{i + 1}</span>
                 <span class="min-w-0 flex-1">
-                  <span class="block truncate font-bold">{p.payee}</span>
+                  <span class="block truncate text-left font-bold" dir="auto">
+                    {p.payee}
+                  </span>
                   <span class="text-subtle flex items-center gap-1.5 text-xs">
                     <Swatch category={p.categoryId ? catMap.get(p.categoryId) : null} />
                     {p.count === 1 ? 'once' : `${p.count} times`}
@@ -266,7 +276,10 @@ export default function InsightsScreen() {
             role="list"
             aria-label="Average spending by day of the week"
           >
-            {view.weekdays.map((v, i) => {
+            {view.weekdays.map((_, k) => {
+              // In the order of the reader's own week.
+              const i = (weekStart() + k) % 7;
+              const v = view.weekdays[i]!;
               const d = addDays('2026-01-04', i); // any Sunday: only the weekday name is used
               return (
                 <div
@@ -279,7 +292,7 @@ export default function InsightsScreen() {
                     class={`w-full ${v === wdMax ? 'bg-gold' : 'bg-fg/25'}`}
                     style={{
                       height: `${Math.max(3, (v / wdMax) * 100)}%`,
-                      animation: `rise .6s var(--ease-out-quint) ${i * 40}ms backwards`,
+                      animation: `rise .6s var(--ease-out-quint) ${k * 40}ms backwards`,
                     }}
                   />
                   <span class="text-subtle text-xs font-bold">

@@ -347,8 +347,22 @@ describe('exchange rates: whole-number fractions, one rounding', () => {
     // Main currency yen, a dollar account, 1 USD = 155.32 JPY. Ten million yen is 64,383.2088…
     // dollars. Inverting the rate first, as 0.00643832, gave 64,383.20.
     let d = data({ settings: { ...emptyData('JPY').settings, onboarded: true } });
-    d = addAccount({ id: 'jp', name: 'Ginko', role: 'savings', currency: 'JPY', opening: 0 })(d);
-    d = addAccount({ id: 'us', name: 'Dollars', role: 'other', currency: 'USD', opening: 0 })(d);
+    d = addAccount({
+      id: 'jp',
+      name: 'Ginko',
+      role: 'savings',
+      currency: 'JPY',
+      opening: 0,
+      openedOn: '2026-11-01',
+    })(d);
+    d = addAccount({
+      id: 'us',
+      name: 'Dollars',
+      role: 'other',
+      currency: 'USD',
+      opening: 0,
+      openedOn: '2026-11-01',
+    })(d);
     d = setRate('USD', '155.32', '2026-11-08')(d);
     d = addTxn({
       date: '2026-11-08',
@@ -366,8 +380,22 @@ describe('exchange rates: whole-number fractions, one rounding', () => {
     // 0.04604… EUR, so 0.05 EUR. Stopping in dinars on the way rounds to 0.015 KWD first, and
     // that is 0.04499… EUR: 0.04.
     let d = data({ settings: { ...emptyData('KWD').settings, onboarded: true } });
-    d = addAccount({ id: 'us', name: 'Dollars', role: 'other', currency: 'USD', opening: 0 })(d);
-    d = addAccount({ id: 'eu', name: 'Euros', role: 'other', currency: 'EUR', opening: 0 })(d);
+    d = addAccount({
+      id: 'us',
+      name: 'Dollars',
+      role: 'other',
+      currency: 'USD',
+      opening: 0,
+      openedOn: '2026-11-01',
+    })(d);
+    d = addAccount({
+      id: 'eu',
+      name: 'Euros',
+      role: 'other',
+      currency: 'EUR',
+      opening: 0,
+      openedOn: '2026-11-01',
+    })(d);
     d = setRate('USD', '0.30705', '2026-11-08')(d);
     d = setRate('EUR', '0.33341', '2026-11-08')(d);
     d = addTxn({

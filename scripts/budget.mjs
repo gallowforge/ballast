@@ -6,7 +6,9 @@ import { join, dirname, posix } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const DIST = 'dist';
-const BUDGET = { site: 12, app: 65 }; // KB gzip per page
+// KB gzip per page. The app pages share one engine; the import page also carries the statement
+// words of some twenty languages, which is what the last five kilobytes are for.
+const BUDGET = { site: 12, app: 70 };
 const SITE_PAGES = new Set([
   'index.html',
   'about/index.html',

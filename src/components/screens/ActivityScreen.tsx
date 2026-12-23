@@ -141,6 +141,7 @@ export default function ActivityScreen() {
               class="text-subtle pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
             />
             <input
+              dir="auto"
               id="activity-search"
               class="input pl-10"
               type="search"

@@ -253,6 +253,7 @@ export function SetupSheet({
           </Field>
           <Field id="setup-name" label="Your first name (optional)" hint="Only used to greet you.">
             <input
+              dir="auto"
               id="setup-name"
               class="input"
               value={name}

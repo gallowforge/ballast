@@ -118,6 +118,7 @@ export default function SettingsScreen() {
         <div class="mt-4 grid gap-5 md:grid-cols-2">
           <Field id="set-name" label="Your first name" hint="Only used to greet you.">
             <input
+              dir="auto"
               id="set-name"
               class="input"
               value={data.settings.name}
@@ -220,7 +221,7 @@ export default function SettingsScreen() {
               <button type="button" key={a.id} class="row-link" onClick={() => setAccount(a)}>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-semibold">
-                    {a.name} {a.archived && <span class="pill ml-1">Archived</span>}
+                    <bdi>{a.name}</bdi> {a.archived && <span class="pill ml-1">Archived</span>}
                   </span>
                   <span class="text-subtle text-sm">
                     {a.role === 'savings'
@@ -349,7 +350,9 @@ export default function SettingsScreen() {
                     onClick={() => setCategory(c)}
                   >
                     <Swatch category={c} />
-                    <span class="flex-1 font-bold">{c.name}</span>
+                    <span class="flex-1 font-bold">
+                      <bdi>{c.name}</bdi>
+                    </span>
                     <Icon name={c.icon} size={16} class="text-subtle" />
                   </button>
                 ))}
@@ -372,9 +375,11 @@ export default function SettingsScreen() {
           <div class="divide mt-3">
             {data.rules.map((r) => (
               <div key={r.id} class="flex items-center gap-3 py-2.5">
-                <span class="flex-1 truncate font-mono text-sm">{r.match}</span>
+                <span class="flex-1 truncate text-left font-mono text-sm" dir="auto">
+                  {r.match}
+                </span>
                 <span class="text-muted text-sm">
-                  → {data.categories.find((c) => c.id === r.categoryId)?.name}
+                  → <bdi>{data.categories.find((c) => c.id === r.categoryId)?.name}</bdi>
                 </span>
                 <button
                   type="button"
@@ -739,6 +744,7 @@ function AccountSheet({
       <div class="grid gap-5">
         <Field id="acct-name" label="Name">
           <input
+            dir="auto"
             id="acct-name"
             class="input"
             value={f.name}
@@ -892,6 +898,7 @@ function CategorySheet({ item, onClose }: { item: Category | 'new' | null; onClo
           <div class="flex-1">
             <Field id="cat-name" label="Name">
               <input
+                dir="auto"
                 id="cat-name"
                 class="input"
                 value={f.name}

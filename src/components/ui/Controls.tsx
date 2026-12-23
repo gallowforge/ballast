@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { currency } from '@/lib/money/currency';
-import { formatMinor, parseMinor } from '@/lib/money/money';
+import { formatMinor, parseTyped } from '@/lib/money/money';
 import type { Category } from '@/lib/model';
 import { Icon } from './Icon';
 
@@ -149,7 +149,7 @@ export function toInput(minor: number | undefined, code: string): string {
 }
 
 export function fromInput(text: string, code: string): number | null {
-  const v = parseMinor(text, currency(code).exp);
+  const v = parseTyped(text, currency(code).exp);
   return v !== null && v > 0 ? v : null;
 }
 
@@ -208,7 +208,9 @@ export function CategoryPicker({
               onChange={() => onChange(c.id)}
             />
             <CategoryTile category={c} size="sm" />
-            <span class="line-clamp-2 leading-tight">{c.name}</span>
+            <span class="line-clamp-2 leading-tight" dir="auto">
+              {c.name}
+            </span>
           </label>
         ))}
       </div>

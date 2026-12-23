@@ -1,4 +1,4 @@
-import { addDays, formatShort, parts, weekday, type ISODate } from '@/lib/dates';
+import { addDays, formatShort, parts, weekday, weekStart, type ISODate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money/money';
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -37,7 +37,9 @@ export function Heatmap({
   if (!list.length) return null;
   const max = Math.max(1, ...list.map(([, v]) => v));
   const first = list[0]![0];
-  const lead = weekday(first);
+  // The grid starts on the day the reader's week does: Monday, Sunday or Saturday.
+  const start = weekStart();
+  const lead = (weekday(first) - start + 7) % 7;
   const cells: ({ date: ISODate; value: number } | null)[] = [
     ...Array(lead).fill(null),
     ...list.map(([date, value]) => ({ date, value })),
@@ -48,8 +50,8 @@ export function Heatmap({
         class="text-subtle grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold"
         aria-hidden="true"
       >
-        {DAYS.map((d, i) => (
-          <span key={i}>{d}</span>
+        {DAYS.map((_, i) => (
+          <span key={i}>{DAYS[(start + i) % 7]}</span>
         ))}
       </div>
       <div class="mt-1.5 grid grid-cols-7 gap-1.5" role="list" aria-label="Spending by day">

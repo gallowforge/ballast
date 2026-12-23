@@ -1,6 +1,15 @@
 import type { ISODate } from '../dates';
 import type { Mapping } from './detect';
-import { parseAmount, parseDate } from './values';
+import { detectDecimal, parseAmount, parseDate } from './values';
+import {
+  CLOSING_WORDS,
+  IN_WORDS,
+  OPENING_WORDS,
+  OUT_WORDS,
+  TOTAL_WORDS,
+  fold,
+  phrases,
+} from './words';
 
 export interface StatementRow {
   /** Row number in the source table (1-based), for messages. */
@@ -40,11 +49,23 @@ export interface ParsedStatement {
   descending: boolean;
 }
 
-const OPENING =
-  /\b(opening balance|balance brought forward|brought forward|b\/f|previous balance|balance b\/fwd|start balance)\b/i;
-const CLOSING =
-  /\b(closing balance|balance carried forward|carried forward|c\/f|ending balance|end balance)\b/i;
-const TOTAL = /^\s*(total|totals|sub ?total|grand total)\b/i;
+/** A test for any of the phrases, as whole words where the script has word breaks. */
+function saying(list: string, anywhere = true): (text: string) => boolean {
+  const body = phrases(list)
+    .map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))
+    .join('|');
+  const re = new RegExp(
+    `${anywhere ? '(?<![\\p{L}\\p{N}])' : '^\\s*'}(?:${body})(?![\\p{L}\\p{N}])`,
+    'u',
+  );
+  return (text) => re.test(fold(text));
+}
+
+const isOpening = saying(`${OPENING_WORDS}|b/f`);
+const isClosing = saying(`${CLOSING_WORDS}|c/f`);
+const isTotal = saying(TOTAL_WORDS, false);
+const OUT = new Set(phrases(OUT_WORDS));
+const IN = new Set(phrases(IN_WORDS));
 const CREDIT_WORDS =
   /\b(salary|payroll|deposit|refund|reversal|credit|transfer from|received|cash in|interest)\b/i;
 
@@ -74,7 +95,17 @@ export function parseStatement(
     type: col('type'),
   };
   const cell = (r: readonly string[], i: number) => (i >= 0 ? (r[i] ?? '').trim() : '');
-  const amt = (s: string) => (s ? parseAmount(s, opts.exp, mapping.decimal) : null);
+  // "1.234" is one and a bit in a currency with three decimals and over a thousand in any
+  // other: the column's own values and the currency settle which.
+  const money = [c.debit, c.credit, c.amount, c.balance].filter((i) => i >= 0);
+  const decimal =
+    mapping.decimal === ','
+      ? ','
+      : detectDecimal(
+          table.slice(mapping.header + 1).flatMap((r) => money.map((i) => r[i] ?? '')),
+          opts.exp,
+        );
+  const amt = (s: string) => (s ? parseAmount(s, opts.exp, decimal) : null);
 
   const rows: (StatementRow & { signed: boolean; hasAmount: boolean })[] = [];
   const skipped: ParsedStatement['skipped'] = [];
@@ -91,16 +122,16 @@ export function parseStatement(
     const bal = amt(cell(r, c.balance))?.minor;
     const date = parseDate(cell(r, c.date), mapping.dateOrder);
 
-    if (OPENING.test(desc) || (!date && OPENING.test(text))) {
+    if (isOpening(desc) || (!date && isOpening(text))) {
       opening = bal ?? amt(cell(r, c.amount))?.minor ?? amt(cell(r, c.credit))?.minor ?? opening;
       return;
     }
-    if (CLOSING.test(desc) || (!date && CLOSING.test(text))) {
+    if (isClosing(desc) || (!date && isClosing(text))) {
       closing = bal ?? amt(cell(r, c.amount))?.minor ?? closing;
       return;
     }
     if (!date) {
-      if (TOTAL.test(text)) return;
+      if (isTotal(text)) return;
       const prev = rows[rows.length - 1];
       const onlyText =
         desc && [c.debit, c.credit, c.amount, c.balance].every((i) => !amt(cell(r, i)));
@@ -124,12 +155,12 @@ export function parseStatement(
       if (a) {
         amount = a.minor;
         signed = a.signed;
-        const type = cell(r, c.type).toLowerCase();
-        if (type) {
+        // A "debit or credit" column decides the direction when it says one of the two. A
+        // column that names the kind of transaction instead ("Card", "Transfer") decides nothing.
+        const type = fold(cell(r, c.type)).replace(/[.\s]+$/, '');
+        if (OUT.has(type) || IN.has(type)) {
           signed = true;
-          amount = /^(d|dr|debit|withdrawal|out)/.test(type)
-            ? -Math.abs(a.minor)
-            : Math.abs(a.minor);
+          amount = OUT.has(type) ? -Math.abs(a.minor) : Math.abs(a.minor);
         }
       }
     }

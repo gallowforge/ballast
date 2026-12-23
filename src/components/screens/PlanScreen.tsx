@@ -144,8 +144,8 @@ export default function PlanScreen() {
             </dl>
             {r?.target?.sustainable != null && (
               <p class="text-muted mt-4 text-sm">
-                To reach “{r.target.label}” on {formatLong(r.target.date)}, you could pay yourself
-                up to{' '}
+                To reach “<bdi>{r.target.label}</bdi>” on {formatLong(r.target.date)}, you could pay
+                yourself up to{' '}
                 <a href={url('runway/')} class="link">
                   {formatMoney(r.target.sustainable, base)} a month
                 </a>
@@ -274,7 +274,9 @@ export default function PlanScreen() {
                 <div key={sg.key} class="border-line flex items-baseline gap-3 border-b py-2.5">
                   <Swatch category={sg.categoryId ? cats.get(sg.categoryId) : null} />
                   <div class="min-w-0 flex-1">
-                    <div class="truncate font-bold">{sg.payee}</div>
+                    <div class="truncate text-left font-bold" dir="auto">
+                      {sg.payee}
+                    </div>
                     <div class="text-subtle text-[0.82rem]">
                       {formatMoney(sg.amount, accounts.get(sg.accountId)?.currency ?? base)}{' '}
                       {sg.unit === 'month' ? 'monthly' : sg.unit === 'week' ? 'weekly' : 'yearly'},
@@ -776,6 +778,7 @@ function RecurringSheet({
         </div>
         <Field id="rec-name" label="Name">
           <input
+            dir="auto"
             id="rec-name"
             class="input"
             value={f.name}

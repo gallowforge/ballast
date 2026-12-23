@@ -90,12 +90,16 @@ export function TxnRow({
         <span class="caps hidden w-14 flex-none sm:block">{shortDay(t.date, today)}</span>
       )}
       <span class="min-w-0 flex-1">
-        <span class="block truncate font-bold">{t.payee || 'Untitled'}</span>
+        <span class="block truncate text-left font-bold" dir="auto">
+          {t.payee || 'Untitled'}
+        </span>
         <span
           class={`mt-0.5 flex items-center gap-2 text-[0.82rem] ${!cat && t.kind !== 'transfer' ? 'text-warn' : 'text-subtle'}`}
         >
           {t.kind === 'transfer' ? <Icon name="swap" size={13} /> : <Swatch category={cat} />}
-          <span class="truncate">{meta}</span>
+          <span class="truncate text-left" dir="auto">
+            {meta}
+          </span>
         </span>
       </span>
       <span class="text-right">

@@ -413,7 +413,7 @@ export default function ImportScreen() {
                         <div class="text-subtle text-sm">
                           {plural(b.count, 'transaction')} · {formatShort(b.from)} to{' '}
                           {formatShort(b.to)} ·{' '}
-                          {data.accounts.find((a) => a.id === b.accountId)?.name}
+                          <bdi>{data.accounts.find((a) => a.id === b.accountId)?.name}</bdi>
                         </div>
                       </div>
                       <button
@@ -512,6 +512,7 @@ export default function ImportScreen() {
             <div class="border-line bg-sunken mt-4 grid gap-4 rounded-md border p-4 md:grid-cols-3">
               <Field id="new-name" label="Account name">
                 <input
+                  dir="auto"
                   id="new-name"
                   class="input"
                   value={newAcct.name}
@@ -717,13 +718,13 @@ function BalanceCheck({
   const code = acct.currency;
   return mine === closing ? (
     <p class="text-muted mt-4 max-w-lg">
-      <span class="text-good font-bold">Balances match.</span> {acct.name} shows{' '}
+      <span class="text-good font-bold">Balances match.</span> <bdi>{acct.name}</bdi> shows{' '}
       <Money value={mine} code={code} class="text-fg font-bold" /> on {formatLong(date)}, exactly
       what the statement says.
     </p>
   ) : (
     <p class="text-muted mt-4 max-w-lg">
-      {acct.name} shows <Money value={mine} code={code} class="text-fg font-bold" /> on{' '}
+      <bdi>{acct.name}</bdi> shows <Money value={mine} code={code} class="text-fg font-bold" /> on{' '}
       {formatLong(date)}; the statement says{' '}
       <Money value={closing} code={code} class="text-fg font-bold" />. The difference,{' '}
       {formatMoney(Math.abs(mine - closing), code)}, is usually history from before this statement:
@@ -904,6 +905,7 @@ function Review({
                   <div class="flex items-center gap-2">
                     {r.kind !== 'transfer' && <CategoryTile category={cat} size="sm" />}
                     <input
+                      dir="auto"
                       class="input min-h-9 flex-1 py-0 font-semibold"
                       value={r.payee}
                       aria-label="Payee"

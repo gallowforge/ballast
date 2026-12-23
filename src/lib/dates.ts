@@ -63,6 +63,48 @@ export function weekday(date: ISODate): number {
   return new Date(utc(date)).getUTCDay();
 }
 
+// Regions whose week starts on Sunday or on Saturday, for browsers that cannot say so themselves.
+// Everywhere else it starts on Monday, as ISO 8601 has it.
+const SUNDAY_FIRST =
+  'AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW';
+const SATURDAY_FIRST = 'AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY';
+
+let firstDay = 1;
+
+/** The day a week starts on for the reader: 0 = Sunday … 6 = Saturday. Monday until told. */
+export function weekStart(): number {
+  return firstDay;
+}
+
+export function setWeekStart(day: number): void {
+  firstDay = ((Math.trunc(day) % 7) + 7) % 7;
+}
+
+/** The first day of the week where these languages are spoken (the first one that says). */
+export function weekStartFor(locales: readonly string[]): number {
+  for (const tag of locales) {
+    try {
+      const locale = new Intl.Locale(tag) as Intl.Locale & {
+        getWeekInfo?: () => { firstDay?: number };
+        weekInfo?: { firstDay?: number };
+      };
+      const info = locale.getWeekInfo?.() ?? locale.weekInfo;
+      if (info?.firstDay) return info.firstDay % 7; // 1 = Monday … 7 = Sunday
+      const region = locale.region ?? locale.maximize().region;
+      if (!region) continue;
+      if (SUNDAY_FIRST.split(' ').includes(region)) return 0;
+      if (SATURDAY_FIRST.split(' ').includes(region)) return 6;
+      return 1;
+    } catch {
+      // Not a language tag: the next one decides.
+    }
+  }
+  return 1;
+}
+
+if (typeof window !== 'undefined' && typeof navigator !== 'undefined')
+  setWeekStart(weekStartFor(navigator.languages?.length ? navigator.languages : []));
+
 export function minDate(a: ISODate, b: ISODate): ISODate {
   return a < b ? a : b;
 }

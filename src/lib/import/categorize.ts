@@ -13,7 +13,8 @@ interface Known {
 
 /**
  * Merchants and words that say what a statement line was for: big names around the world and
- * online, some regional ones, and generic words. A person's own rules always win over these.
+ * online, some regional ones, and generic words in English, German, French, Spanish, Portuguese,
+ * Italian, Dutch and Turkish. A person's own rules always win over these, and work in any script.
  * Rules for one direction (money out or in) are tried before the rest, each group in this order.
  */
 export const KNOWN: Known[] = [
@@ -41,7 +42,7 @@ export const KNOWN: Known[] = [
   { re: /\bBLUE BOTTLE\b/, payee: 'Blue Bottle Coffee', categoryId: 'coffee' },
   { re: /\bCARIBOU\b/, payee: 'Caribou Coffee', categoryId: 'coffee' },
   { re: /\b(%|PERCENT)?\s*ARABICA\b/, payee: '% Arabica', categoryId: 'coffee' },
-  { re: /\bCOFFEE|CAFE|ESPRESSO|ROASTER/, categoryId: 'coffee' },
+  { re: /\bCOFFEE|CAFE|ESPRESSO|ROASTER|KAFFEE|KOFFIE|KAHVE/, categoryId: 'coffee' },
   // Groceries.
   { re: /\bWHOLE ?FOODS\b|\bWFM\b/, payee: 'Whole Foods Market', categoryId: 'groceries' },
   { re: /\bTRADER JOE/, payee: 'Trader Joe’s', categoryId: 'groceries' },
@@ -65,7 +66,10 @@ export const KNOWN: Known[] = [
   { re: /\bLULU\b/, payee: 'Lulu Hypermarket', categoryId: 'groceries' },
   { re: /\bGEANT\b/, payee: 'Geant', categoryId: 'groceries' },
   { re: /\b(CO-?OP|COOPERATIVE)\b/, categoryId: 'groceries' },
-  { re: /\bSUPERMARKET|HYPERMARKET|GROCER/, categoryId: 'groceries' },
+  {
+    re: /\bSUPERMARKET|HYPERMARKET|GROCER|SUPERMARKT|SUPERMARCHE|SUPERMERCADO|SUPERMERCATO|HIPERMERCADO|MINIMARKET|BAKERY|BOULANGERIE|BACKEREI|PANADERIA/,
+    categoryId: 'groceries',
+  },
   // Fuel.
   { re: /\bSHELL\b/, payee: 'Shell', categoryId: 'fuel' },
   { re: /\bBP\b/, payee: 'BP', categoryId: 'fuel' },
@@ -76,7 +80,10 @@ export const KNOWN: Known[] = [
   { re: /\bTOTAL ?ENERGIES\b/, payee: 'TotalEnergies', categoryId: 'fuel' },
   { re: /\bCIRCLE K\b/, payee: 'Circle K', categoryId: 'fuel' },
   { re: /\bADNOC\b/, payee: 'ADNOC', categoryId: 'fuel' },
-  { re: /\bFUEL|PETROL|GAS STATION\b/, categoryId: 'fuel' },
+  {
+    re: /\bFUEL|PETROL|GAS STATION|TANKSTELLE|GASOLINERA|STATION SERVICE|CARBURANT|BENZINA|BENZIN\b/,
+    categoryId: 'fuel',
+  },
   // Getting around.
   { re: /\bUBER\b/, payee: 'Uber', categoryId: 'transport' },
   { re: /\bLYFT\b/, payee: 'Lyft', categoryId: 'transport' },
@@ -96,6 +103,7 @@ export const KNOWN: Known[] = [
   { re: /\bZAIN\b/, payee: 'Zain', categoryId: 'bills' },
   { re: /\bOOREDOO\b/, payee: 'Ooredoo', categoryId: 'bills' },
   { re: /\bSTC\b/, payee: 'stc', categoryId: 'bills' },
+  { re: /\b(MOBILE|TELECOM|BROADBAND|INTERNET|POSTPAID)\b/, categoryId: 'bills' },
   // Subscriptions, before the shops some of them belong to ("AMAZON PRIME").
   { re: /\bNETFLIX\b/, payee: 'Netflix', categoryId: 'subscriptions' },
   { re: /\bSPOTIFY\b/, payee: 'Spotify', categoryId: 'subscriptions' },
@@ -118,6 +126,7 @@ export const KNOWN: Known[] = [
   { re: /\bANGHAMI\b/, payee: 'Anghami', categoryId: 'subscriptions' },
   { re: /\bSHAHID\b/, payee: 'Shahid', categoryId: 'subscriptions' },
   { re: /\bOSN\b/, payee: 'OSN+', categoryId: 'subscriptions' },
+  { re: /\b(STREAMING|SUBSCRIPTION)\b/, categoryId: 'subscriptions' },
   // Going out and games.
   { re: /\b(PLAYSTATION|PSN\b|STEAM|XBOX|NINTENDO)/, categoryId: 'fun' },
   {
@@ -143,7 +152,7 @@ export const KNOWN: Known[] = [
   },
   // Health.
   {
-    re: /\b(PHARMAC|CLINIC|HOSPITAL|DENTAL|MEDICAL|DOCTOR)|\b(BOOTS|CVS|WALGREENS)\b/,
+    re: /\b(PHARMAC|FARMAC|APOTHEKE|APOTEK|ECZANE|CLINIC|HOSPITAL|DENTAL|MEDICAL|DOCTOR)|\b(BOOTS|CVS|WALGREENS)\b/,
     categoryId: 'health',
   },
   { re: /\bGYM|FITNESS|OXYGEN|GOLD'?S\b/, categoryId: 'health' },
@@ -157,6 +166,8 @@ export const KNOWN: Known[] = [
     re: /\bUNIVERSITY|COURSERA|UDEMY|SKILLSHARE|DOMESTIKA|MASTERCLASS|DUOLINGO|BOOKSTORE|BOOKSHOP|WATERSTONES|JARIR\b/,
     categoryId: 'education',
   },
+  // Food brought to the door, by a name this list does not know.
+  { re: /\b(FOOD DELIVERY|MEAL DELIVERY|TAKEAWAY|TAKEOUT)\b/, categoryId: 'delivery' },
   // Eating out.
   {
     re: /\bMCDONALD|KFC|BURGER|PIZZA|SUBWAY|SHAWARMA|RESTAURANT|GRILL|KITCHEN|BISTRO|BRASSERIE|TRATTORIA|SUSHI|SHAKE SHACK|FIVE GUYS|NANDO|WAGAMAMA|CHIPOTLE|DOMINO|TACO BELL|WENDY|PANERA|P\.?F\.? CHANG|CHEESECAKE|APPLEBEE|TGI\b/,
@@ -170,17 +181,35 @@ export const KNOWN: Known[] = [
     dir: 'out',
   },
   {
-    re: /\b(RENT|LANDLORD|LETTING|MORTGAGE|ELECTRICITY|ELECTRIC|UTILITY|UTILITIES|WATER BILL|COUNCIL TAX)\b/,
+    re: /\b(RENT|LANDLORD|LETTING|MORTGAGE|ELECTRICITY|ELECTRIC|UTILITY|UTILITIES|WATER BILL|COUNCIL TAX|MIETE|LOYER|ALQUILER|ALUGUEL|AFFITTO|HUUR|KIRA|STROM|ELECTRICITE|ELECTRICIDAD|ELETTRICITA)\b/,
     categoryId: 'home',
     dir: 'out',
     late: true,
   },
-  { re: /\bATM\b|CASH WITHDRAWAL/, payee: 'Cash withdrawal', categoryId: 'cash', dir: 'out' },
-  { re: /\b(FEE|FEES|CHARGE|CHARGES|COMMISSION)\b/, categoryId: 'fees', dir: 'out' },
+  {
+    re: /\bATM\b|CASH WITHDRAWAL|\b(GELDAUTOMAT|BARGELD|RETRAIT DAB|RETRAIT|CAJERO|BANCOMAT|PRELIEVO|GELDOPNAME)\b/,
+    payee: 'Cash withdrawal',
+    categoryId: 'cash',
+    dir: 'out',
+  },
+  {
+    re: /\b(FEE|FEES|CHARGE|CHARGES|COMMISSION|GEBUHR|GEBUHREN|ENTGELT|FRAIS|COMISION|COMISIONES|COMMISSIONE|TARIFA|KOSTEN)\b/,
+    categoryId: 'fees',
+    dir: 'out',
+  },
   // Money in.
-  { re: /\b(SALARY|PAYROLL|WAGES)\b/, payee: 'Salary', categoryId: 'salary', dir: 'in' },
+  {
+    re: /\b(SALARY|PAYROLL|WAGES|GEHALT|LOHN|SALAIRE|NOMINA|SALARIO|STIPENDIO|SALARIS|MAAS)\b/,
+    payee: 'Salary',
+    categoryId: 'salary',
+    dir: 'in',
+  },
   { re: /\b(BENEFITS?|ALLOWANCE|STIPEND|PENSION)\b/, categoryId: 'allowance', dir: 'in' },
-  { re: /\b(REFUND|REVERSAL|CASHBACK|CASH BACK)\b/, categoryId: 'refunds', dir: 'in' },
+  {
+    re: /\b(REFUND|REVERSAL|CASHBACK|CASH BACK|ERSTATTUNG|REMBOURSEMENT|REEMBOLSO|RIMBORSO|TERUGBETALING)\b/,
+    categoryId: 'refunds',
+    dir: 'in',
+  },
   {
     re: /\b(UPWORK|FIVERR|TOPTAL|MALT|DEEL|STRIPE|PAYPAL|PAYONEER|WISE)\b/,
     categoryId: 'freelance',
@@ -189,7 +218,8 @@ export const KNOWN: Known[] = [
 ];
 
 /** Words that suggest money moving between your own accounts. */
-export const TRANSFER_HINT = /\b(TRANSFER|TRF|TRFR|FUNDS? TRANSFER|OWN ACCOUNT|IBAN|INTERNAL)\b/;
+export const TRANSFER_HINT =
+  /\b(TRANSFER|TRF|TRFR|FUNDS? TRANSFER|OWN ACCOUNT|IBAN|INTERNAL|UBERWEISUNG|UEBERWEISUNG|VIREMENT|TRANSFERENCIA|BONIFICO|OVERBOEKING|HAVALE)\b/;
 
 export interface Guess {
   payee: string;
@@ -203,7 +233,8 @@ export interface Guess {
 /** Picks a payee name and category for a statement line: your rules first, then known merchants. */
 export function categorize(raw: string, dir: 'out' | 'in', rules: readonly Rule[]): Guess {
   const key = merchantKey(raw);
-  const upper = raw.toUpperCase();
+  // Without accents, so a statement that prints them and one that does not read alike.
+  const upper = raw.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
   const clean = cleanPayee(raw);
   const transfer = TRANSFER_HINT.test(upper);
   const mine = [...rules]

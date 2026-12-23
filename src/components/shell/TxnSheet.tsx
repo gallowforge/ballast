@@ -295,6 +295,7 @@ export function TxnSheet({ data, today }: Props) {
                 class="text-gold-ink pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2"
               />
               <input
+                dir="auto"
                 id="quick-add"
                 data-autofocus
                 class="input pl-10"
@@ -398,6 +399,7 @@ export function TxnSheet({ data, today }: Props) {
         {form.kind !== 'transfer' && (
           <Field id="txn-payee" label={form.kind === 'income' ? 'From' : 'Where'}>
             <input
+              dir="auto"
               id="txn-payee"
               class="input"
               list="payee-list"
@@ -491,6 +493,7 @@ export function TxnSheet({ data, today }: Props) {
 
         <Field id="txn-note" label="Note (optional)">
           <input
+            dir="auto"
             id="txn-note"
             class="input"
             value={form.note}

@@ -1,4 +1,4 @@
-import { CURRENCIES } from '../money/currency';
+import { CURRENCIES, isCurrency } from '../money/currency';
 import {
   detectDateOrder,
   detectDecimal,
@@ -6,6 +6,7 @@ import {
   looksLikeDate,
   type DateOrder,
 } from './values';
+import { HEADINGS, fold, key } from './words';
 
 export type Role =
   | 'date'
@@ -34,120 +35,39 @@ export const ROLE_LABELS: Record<Role, string> = {
   ignore: 'Ignore',
 };
 
-/** Header words used by banks. Matched on whole normalised cell text. */
-const SYNONYMS: [Role, string[]][] = [
-  ['valueDate', ['value date', 'val date', 'value dt']],
-  [
-    'date',
-    [
-      'date',
-      'transaction date',
-      'posting date',
-      'post date',
-      'posted date',
-      'txn date',
-      'trans date',
-      'tran date',
-      'booking date',
-      'entry date',
-    ],
-  ],
-  [
-    'description',
-    [
-      'description',
-      'details',
-      'transaction details',
-      'narrative',
-      'narration',
-      'particulars',
-      'remarks',
-      'memo',
-      'payee',
-      'merchant',
-      'transaction description',
-      'name',
-      'transaction',
-    ],
-  ],
-  [
-    'debit',
-    [
-      'debit',
-      'debits',
-      'withdrawal',
-      'withdrawals',
-      'money out',
-      'paid out',
-      'dr',
-      'debit amount',
-      'amount debit',
-      'out',
-    ],
-  ],
-  [
-    'credit',
-    [
-      'credit',
-      'credits',
-      'deposit',
-      'deposits',
-      'money in',
-      'paid in',
-      'cr',
-      'credit amount',
-      'amount credit',
-      'in',
-    ],
-  ],
-  ['amount', ['amount', 'transaction amount', 'value', 'amt']],
-  [
-    'balance',
-    ['balance', 'running balance', 'available balance', 'ledger balance', 'book balance'],
-  ],
-  ['currency', ['currency', 'ccy', 'curr']],
-  [
-    'reference',
-    [
-      'reference',
-      'ref',
-      'ref no',
-      'reference no',
-      'reference number',
-      'cheque no',
-      'check no',
-      'transaction id',
-      'txn id',
-      'doc no',
-    ],
-  ],
-  ['type', ['type', 'dr cr', 'debit credit', 'transaction type', 'cr dr', 'd c']],
-];
+// The role each heading word names, keyed as `key` writes it.
+const ROLE_OF = new Map<string, Role>();
+for (const [role, list] of HEADINGS)
+  for (const word of list.split(/[|\n]/)) {
+    const k = key(word);
+    if (k && !ROLE_OF.has(k)) ROLE_OF.set(k, role);
+  }
 
-// A currency written into a heading ("Amount USD", "Balance in EUR", "Debit Rs") says nothing
-// about the column's role: ISO codes, and the local abbreviations some banks print instead.
-const MONEY_WORDS = new RegExp(
-  `\\s+(?:in\\s+)?(?:${[...CURRENCIES.map((c) => c.code), 'BD', 'DHS', 'KD', 'QR', 'RS', 'SR']
-    .join('|')
-    .toLowerCase()})$`,
-);
+const CODES = new Set(CURRENCIES.map((c) => c.code.toLowerCase()));
 
-function normal(cell: string): string {
-  return cell
-    .toLowerCase()
+/** A heading in folded words: no brackets, no punctuation, no symbols. */
+function words(cell: string): string[] {
+  return fold(cell)
     .replace(/\(.*?\)/g, ' ')
-    .replace(/[^a-z\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(MONEY_WORDS, '');
+    .replace(/[^\p{L}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
 }
 
 /** The role a header cell names, or null. */
 export function roleFor(cell: string): Role | null {
-  const n = normal(cell);
-  if (!n) return null;
-  for (const [role, words] of SYNONYMS) if (words.includes(n)) return role;
-  return null;
+  const w = words(cell);
+  if (!w.length) return null;
+  const whole = ROLE_OF.get(w.join(''));
+  if (whole) return whole;
+  // A currency written into a heading ("Amount USD", "Balance in EUR", "Debit Rs", "Betrag EUR")
+  // says nothing about the column's role: an ISO code, or the short local abbreviation some
+  // banks print instead.
+  const last = w[w.length - 1]!;
+  if (w.length < 2 || !(CODES.has(last) || last.length <= 3)) return null;
+  const rest = w.slice(0, -1);
+  if (rest.length > 1 && /^(in|en|em|na|w)$/.test(rest[rest.length - 1]!)) rest.pop();
+  return ROLE_OF.get(rest.join('')) ?? null;
 }
 
 /** The index of the header row within the first 40 rows, or -1 when there is none. */
@@ -178,6 +98,12 @@ function column(rows: readonly string[][], i: number): string[] {
   return rows.map((r) => r[i] ?? '').filter((v) => v.trim() !== '');
 }
 
+/** The average length of a column's text. */
+function textLength(rows: readonly string[][], i: number): number {
+  const vals = column(rows, i);
+  return vals.reduce((sum, v) => sum + v.length, 0) / Math.max(1, vals.length);
+}
+
 function share(values: string[], test: (v: string) => boolean): number {
   return values.length ? values.filter(test).length / values.length : 0;
 }
@@ -194,13 +120,27 @@ export function detectMapping(rows: readonly string[][]): Mapping {
   const used = new Set<Role>();
 
   if (header >= 0) {
-    rows[header]!.forEach((cell, i) => {
-      const role = roleFor(cell);
-      if (role && !used.has(role)) {
-        columns[i] = role;
-        used.add(role);
-      }
-    });
+    const named = rows[header]!.map(roleFor);
+    const longest = (cols: number[]) =>
+      cols.reduce((best, c) => (textLength(body, c) > textLength(body, best) ? c : best));
+    for (const role of new Set(named.filter((r): r is Role => r !== null))) {
+      const cols = named.flatMap((r, i) => (r === role ? [i] : []));
+      // Two headings for one role ("Details" and "Description"): the description is the one
+      // with the most to say; for anything else the first column keeps the role.
+      columns[role === 'description' ? longest(cols) : cols[0]!] = role;
+      used.add(role);
+    }
+    // A heading that reads as a date over a column that holds none ("Valuta" is the value date
+    // in German and the currency in Dutch): the values decide.
+    for (const role of ['date', 'valueDate'] as const) {
+      const i = columns.indexOf(role);
+      const vals = i >= 0 ? column(body, i) : [];
+      if (!vals.length || share(vals, looksLikeDate) >= 0.5) continue;
+      const codes = !used.has('currency') && vals.every((v) => isCurrency(v.trim().toUpperCase()));
+      columns[i] = codes ? 'currency' : 'ignore';
+      used.delete(role);
+      if (codes) used.add('currency');
+    }
     // A lone "value date" with no posting date stands in as the date.
     if (!used.has('date') && used.has('valueDate')) {
       columns[columns.indexOf('valueDate')] = 'date';
@@ -222,7 +162,8 @@ export function detectMapping(rows: readonly string[][]): Mapping {
     const numeric = free().filter((c) => {
       const vals = column(body, c);
       return (
-        share(vals, looksLikeAmount) > 0.6 && share(vals, (v) => /[.,]\d{1,3}\b/.test(v)) > 0.3
+        share(vals, looksLikeAmount) > 0.6 &&
+        share(vals, (v) => /[.,\u066B]\p{Nd}{1,3}(?!\p{Nd})/u.test(v)) > 0.3
       );
     });
     if (numeric.length >= 3) {
