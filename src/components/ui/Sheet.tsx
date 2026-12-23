@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useId, useRef } from 'preact/hooks';
+import { useId, useLayoutEffect, useRef } from 'preact/hooks';
 import { Icon } from './Icon';
 
 interface Props {
@@ -17,11 +17,13 @@ const FOCUSABLE =
 
 /** A modal sheet: bottom sheet on phones, centred dialog on wider screens. Traps focus, closes on
  *  Escape or a tap outside, and gives focus back to whatever opened it. */
+// The keys are wired in a layout effect, in the same task that puts the sheet in the page: with a
+// plain effect there is a frame in which the sheet is on screen and Escape does nothing.
 export function Sheet({ open, onClose, title, description, wide, children, footer }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const before = document.activeElement as HTMLElement | null;
     const el = ref.current!;
