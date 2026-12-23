@@ -48,3 +48,16 @@ On Runway, drag the salary and the road grows or shrinks toward the horizon whil
 ## Banned here
 
 Dark cards with corner glows, dot grids, glassmorphism, rows of pill chips, sparkle icons, emoji, centred everything, a uniform big radius on every surface, and colour used as decoration.
+
+## README images
+
+The pictures on the README are the product, shown straight: real screens of the built app holding its demo data, with nothing added.
+
+- **Straight captures only.** No frame, no tilt, no glass, no drawn device, no text laid over a screen. What a picture shows is what the app drew.
+- **One script makes all of them.** `npm run build && npm run shots` runs [`docs/readme/src/shots.mjs`](readme/src/shots.mjs), which opens the build in Chromium with the clock fixed, loads the demo, and captures each screen in the light theme and the night one. The figures are the same on every run.
+- **Sizes.** Desktop screens are 1120 CSS pixels wide at twice the density; the phone is 390 by 844 at three times. The bottom edge of each is set to fall in white space, not through a line of text.
+- **Finish.** Corners rounded by 10 CSS pixels on desktop and 28 on the phone, a one-pixel hairline in GitHub's own border colour (`#d0d7de` light, `#30363d` dark), and transparency outside it, so a picture sits on GitHub's page in either theme. Lossless WebP.
+- **Which screens.** Home is the hero. Runway, the import review and Insights each head the section that explains them, and Plan is the one phone picture. Five pictures; the folder stays under 3 MB.
+- **Markup.** Each is a `<picture>` whose dark source answers `prefers-color-scheme`, shown 840 pixels wide (the phone 320), with an alternative text that says what is on the screen, figures included.
+- **The share image** (`docs/readme/social.png`, copied to `public/og.png`) is 1280 by 640: the paper colour, the name and the promise in Newsreader, and the same Home capture running off the right and bottom edges.
+- **When a screen changes,** run the script again and look at every picture in both themes before committing. A picture that no longer matches the app is a defect.
