@@ -116,10 +116,10 @@ export function buildDemo(today: ISODate): LedgerData {
     monthly('r_gym', 'Gym membership', 45_00, 'health', 3),
     monthly('r_phone', 'Phone plan', 30_00, 'bills', 6),
     monthly('r_internet', 'Home internet', 55_00, 'bills', 8),
-    monthly('r_spotify', 'Spotify', 11_99, 'subscriptions', 9),
+    monthly('r_music', 'Music streaming', 11_99, 'subscriptions', 9),
     // A careful reader's reward: Alex keeps one houseplant alive, on a budget.
     monthly('r_fern', "Fern's plant food", 6_50, 'other', 12),
-    monthly('r_netflix', 'Netflix', 15_49, 'subscriptions', 15),
+    monthly('r_films', 'Film streaming', 15_49, 'subscriptions', 15),
     monthly('r_power', 'Electricity', 64_00, 'home', 18),
     monthly('r_cloud', 'Cloud storage', 2_99, 'subscriptions', 21),
     {
@@ -173,55 +173,64 @@ export function buildDemo(today: ISODate): LedgerData {
       add({ date, kind: 'expense', accountId: 'a_current', amount, categoryId, payee });
     if (rnd() < 0.4)
       spend(
-        pick(['Starbucks', 'Pret A Manger', 'Blue Bottle Coffee', 'Starbucks']),
+        pick(['Harbour Coffee', 'Corner Café', 'Tin Roof Roasters', 'Harbour Coffee']),
         'coffee',
         price(3.75, 6.5, 5),
       );
-    if (rnd() < 0.15) spend('Uber Eats', 'delivery', price(16, 34));
+    if (rnd() < 0.15) spend('Hot Plate Delivery', 'delivery', price(16, 34));
     if (wd === 5 && rnd() < 0.9)
-      spend(pick(['Aldi', 'Whole Foods Market', 'Lidl']), 'groceries', price(62, 122));
+      spend(
+        pick(['Greenway Market', 'Marlow Grocers', 'Saturday Market']),
+        'groceries',
+        price(62, 122),
+      );
     else if (rnd() < 0.1) spend('Corner shop', 'groceries', price(6, 22));
     if (addDays(lastFuel, 6 + Math.floor(rnd() * 3)) <= date) {
-      spend(pick(['Shell', 'BP', 'Shell']), 'fuel', price(38, 58));
+      spend(pick(['Quay Fuel', 'Ringroad Fuel', 'Quay Fuel']), 'fuel', price(38, 58));
       lastFuel = date;
     }
     if (rnd() < 0.08)
       spend(
-        pick(['Shake Shack', 'Five Guys', 'Nando’s', 'Wagamama', 'Chipotle']),
+        pick(['Ember Grill', 'Noodle House', 'Blue Door Bistro', 'Saffron Kitchen', 'The Lantern']),
         'eating-out',
         price(18, 52),
       );
-    if (rnd() < 0.07) spend('Uber', 'transport', price(9, 26));
-    if (rnd() < 0.04) spend('Amazon', 'shopping', price(18, 72));
-    if (rnd() < 0.015) spend(pick(['IKEA', 'Uniqlo', 'Zara']), 'shopping', price(25, 120));
+    if (rnd() < 0.07) spend('City Cabs', 'transport', price(9, 26));
+    if (rnd() < 0.04) spend('Bramble & Co', 'shopping', price(18, 72));
+    if (rnd() < 0.015)
+      spend(
+        pick(['Oak & Linen', 'Thread Works', 'Northwind Outfitters']),
+        'shopping',
+        price(25, 120),
+      );
     if (rnd() < 0.04) spend(pick(['Cinema', 'Cinema', 'Bowling']), 'fun', price(12, 26, 50));
     if (rnd() < 0.015) spend('Pharmacy', 'health', price(8, 24));
     if (rnd() < 0.015) spend(pick(['Flower shop', 'Gift for Sam']), 'gifts', price(20, 55));
   }
 
   // An audiobook plan Alex never set up as recurring, which Insights notices (and its price rise).
-  const audible: ISODate[] = [];
+  const audiobooks: ISODate[] = [];
   for (let i = 0; i <= 6; i++) {
     const { y: ay, m: am } = parts(addMonths(start, i));
     const date = dayInMonth(ay, am, 19);
-    if (date <= today) audible.push(date);
+    if (date <= today) audiobooks.push(date);
   }
-  audible.forEach((date, i) =>
+  audiobooks.forEach((date, i) =>
     add({
       date,
       kind: 'expense',
       accountId: 'a_current',
-      amount: i === audible.length - 1 ? 15_95 : 14_95,
+      amount: i === audiobooks.length - 1 ? 15_95 : 14_95,
       categoryId: 'subscriptions',
-      payee: 'Audible',
+      payee: 'Storyline Audiobooks',
     }),
   );
 
-  // A long weekend in Lisbon, paid by card in euros.
+  // A long weekend abroad, paid by card in euros.
   for (const [offset, payee, categoryId, cents] of [
-    [52, 'Booking.com', 'travel', 312_00],
-    [53, 'Time Out Market', 'eating-out', 41_80],
-    [54, 'Pastéis de Belém', 'coffee', 9_60],
+    [52, 'Harbour View Hotel', 'travel', 312_00],
+    [53, 'Riverside Food Hall', 'eating-out', 41_80],
+    [54, 'Old Town Bakery', 'coffee', 9_60],
   ] as const)
     add({
       date: addDays(start, offset),
@@ -270,7 +279,7 @@ export function buildDemo(today: ISODate): LedgerData {
     accountId: 'a_current',
     amount: 14_99,
     categoryId: 'education',
-    payee: 'Udemy',
+    payee: 'Online course',
   });
 
   // A few recent ones still waiting for a category.
@@ -302,9 +311,9 @@ export function buildDemo(today: ISODate): LedgerData {
   d.rules = [
     {
       id: 'rule_demo',
-      match: 'UBER EATS',
+      match: 'HOT PLATE',
       categoryId: 'delivery',
-      payee: 'Uber Eats',
+      payee: 'Hot Plate Delivery',
       createdAt: 0,
     },
   ];

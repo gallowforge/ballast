@@ -126,9 +126,9 @@ describe('importing the sample CSV', () => {
     const first = rows[0]!;
     expect(first).toMatchObject({ kind: 'transfer', include: false, transferHint: true });
     expect(first.duplicate.match?.id).toBe('pay');
-    const delivery = rows.find((r) => r.raw.includes('UBER *EATS'))!;
+    const delivery = rows.find((r) => r.raw.includes('FOOD DELIVERY'))!;
     expect(delivery).toMatchObject({
-      payee: 'Uber Eats',
+      payee: 'Hot Plate Food Delivery',
       categoryId: 'delivery',
       kind: 'expense',
       include: true,

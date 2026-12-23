@@ -66,7 +66,7 @@ test('an import can be undone from the history', async ({ page }) => {
     `Removed ${expected.rows} imported transactions`,
   );
   await open(page, 'activity/');
-  await page.getByLabel('Search transactions').fill('uber eats');
+  await page.getByLabel('Search transactions').fill('hot plate');
   await expect(page.getByText('A clean page.')).toBeVisible();
 });
 

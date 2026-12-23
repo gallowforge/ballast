@@ -108,7 +108,9 @@ describe('the sample statement PDF, end to end', () => {
     expect(-s.rows.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0)).toBe(
       expected.debit,
     );
-    expect(s.rows[1]!.description).toBe('POS PURCHASE 4111XXXXXXXX2290 STARBUCKS CANAL STREET');
+    expect(s.rows[1]!.description).toBe(
+      'POS PURCHASE 4111XXXXXXXX2290 HARBOUR COFFEE CANAL STREET',
+    );
     // A description that wrapped onto a second line in the PDF reads as one.
     expect(s.rows[2]!.description).toBe('STANDING ORDER MAPLE COURT RENT');
     expect(s.from).toBe('2026-10-01');
