@@ -2,6 +2,18 @@
 
 Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
 
+## Unreleased
+
+### Added
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): what is welcome, how to build and test, what CI runs and what a change needs before it is merged.
+- **Mutation testing of the arithmetic and the statement reader.** `npm run mutation` changes that code one small piece at a time and runs the unit tests against each change; a workflow repeats it every week and fails if the score falls. The scope, the score and every survivor that remains are in [docs/mutation-testing.md](docs/mutation-testing.md). It asked for 389 more unit tests, and found the two faults below.
+
+### Fixed
+
+- **Runway without a salary.** When an average month spent the savings down to exactly nothing, Runway and Home said "Your savings keep up with you". They now name the month that can no longer be paid.
+- **A money-in heading followed by a currency** (`Money in USD`, `Paid in GBP`) was not recognised, so that column had to be matched by hand.
+
 ## 1.3.0 (2026-12-24)
 
 Ballast for someone anywhere: it reads statements the way their bank writes them and shows amounts the way they write them. The money engine was reviewed line by line and every division made exact.
