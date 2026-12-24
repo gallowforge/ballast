@@ -287,8 +287,14 @@ function averageRunway(
       bal += delta;
       events.push({ date: c.start, delta, kind: 'burn', label: 'Average month' });
       points.push({ date: c.start, balance: bal });
-      if (bal <= 0) break;
-      c = cycleOf(addMonths(c.start, 1), day);
+      const next = cycleOf(addMonths(c.start, 1), day);
+      if (bal <= 0) {
+        // A month paid in full that leaves exactly nothing: the next one is the first that
+        // cannot be paid.
+        if (!runOut && next.start <= limit) runOut = next.start;
+        break;
+      }
+      c = next;
     }
   }
   const horizon = chooseHorizon(today, runOut, target?.date);
