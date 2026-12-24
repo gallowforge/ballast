@@ -66,6 +66,9 @@ export function roleFor(cell: string): Role | null {
   const last = w[w.length - 1]!;
   if (w.length < 2 || !(CODES.has(last) || last.length <= 3)) return null;
   const rest = w.slice(0, -1);
+  // "Money in USD": the heading itself ends in a joining word, so it is tried whole first.
+  const named = ROLE_OF.get(rest.join(''));
+  if (named) return named;
   if (rest.length > 1 && /^(in|en|em|na|w)$/.test(rest[rest.length - 1]!)) rest.pop();
   return ROLE_OF.get(rest.join('')) ?? null;
 }
