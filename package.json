@@ -21,6 +21,7 @@
     "fixtures": "node scripts/make-fixtures.mjs",
     "icons": "node scripts/icons.mjs",
     "lighthouse": "node scripts/lighthouse.mjs",
+    "mutation": "node scripts/mutation.mjs",
     "shots": "node docs/readme/src/shots.mjs",
     "verify": "npm run lint && npm run check && npm test -- --coverage && npm run build && npm run budget && npm run test:e2e && npm run lighthouse"
   },

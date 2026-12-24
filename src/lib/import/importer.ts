@@ -24,7 +24,7 @@ export interface Source {
  */
 export function detectCurrency(text: string): string | undefined {
   const m = /\b(?:currency|ccy)\b[\s:]*([A-Z]{3})\b/i.exec(text);
-  const code = m?.[1]!.toUpperCase();
+  const code = m?.[1]?.toUpperCase();
   return code && isCurrency(code) ? code : undefined;
 }
 
