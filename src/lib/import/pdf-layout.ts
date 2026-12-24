@@ -99,10 +99,33 @@ function isHeaderRepeat(line: Line, header: Column[]): boolean {
   return roles.length >= Math.min(3, header.length);
 }
 
+/** Written like money: with a decimal mark, which a reference or a card number does not have. */
+const isMoney = (text: string) => looksLikeAmount(text) && /[.,]\d/.test(text);
+
+/**
+ * Gives every figure the column it is nearest to. A column holds one figure: when two want it,
+ * the nearer one gets it and the other is left as text.
+ */
+function placeFigures(
+  figures: readonly Cell[],
+  columns: readonly number[],
+  distance: (cell: Cell, column: number) => number,
+): Map<Cell, number> {
+  const taken = new Map<number, { cell: Cell; d: number }>();
+  for (const cell of figures) {
+    let best = columns[0]!;
+    for (const c of columns) if (distance(cell, c) < distance(cell, best)) best = c;
+    const d = distance(cell, best);
+    const holder = taken.get(best);
+    if (!holder || d < holder.d) taken.set(best, { cell, d });
+  }
+  return new Map([...taken].map(([column, { cell }]) => [cell, column]));
+}
+
 /**
  * Rebuilds the transaction table from a statement's lines. With a header row, cells are placed
- * by their position under each heading: numbers by right edge (amounts are right-aligned), dates
- * by order, text into the description. Lines without a date continue the row above.
+ * by their position under each heading: numbers by right edge (amounts are right-aligned), on
+ * whichever side of the date their headings stand, dates by order, text into the description. Lines without a date continue the row above.
  */
 export function linesToTable(lines: readonly Line[]): string[][] | null {
   let headerIdx = -1;
@@ -133,7 +156,19 @@ export function linesToTable(lines: readonly Line[]): string[][] | null {
   const numCols = cols.map((c, i) => (NUMERIC.includes(c.role) ? i : -1)).filter((i) => i >= 0);
   const refIdx = index('reference');
   const curIdx = index('currency');
-  const firstNumX = Math.min(...numCols.map((i) => cols![i]!.x0));
+  // Money headings stand right of the date, left of it, or on both sides.
+  const dateX = cols[dateCols[0]!]!.x0;
+  const before = numCols.filter((i) => cols![i]!.x1 <= dateX);
+  const after = numCols.filter((i) => cols![i]!.x1 > dateX);
+  const lastBeforeX = Math.max(...before.map((i) => cols![i]!.x1));
+  const firstAfterX = Math.min(...after.map((i) => cols![i]!.x0));
+  const fromHeading = (cell: Cell, i: number) => {
+    const c = cols![i]!;
+    return Math.min(
+      Math.abs(cell.x1 - c.x1),
+      Math.abs((cell.x0 + cell.x1) / 2 - (c.x0 + c.x1) / 2),
+    );
+  };
 
   let row: string[] | null = null;
   let lastY = 0;
@@ -143,29 +178,31 @@ export function linesToTable(lines: readonly Line[]): string[][] | null {
     const text = line.cells.map((c) => c.text).join(' ');
     if (FOOTER.test(text.trim())) continue;
     const cells: string[] = Array<string>(cols.length).fill('');
-    let dates = 0;
     let numbers = 0;
+    const left = line.cells.filter((c) => c.x1 <= lastBeforeX + 40);
+    const dates = line.cells
+      .filter((c) => looksLikeDate(c.text) && c.x1 < firstAfterX)
+      .slice(0, dateCols.length);
+    const placed = new Map([
+      ...placeFigures(
+        left.filter((c) => isMoney(c.text)),
+        before,
+        fromHeading,
+      ),
+      ...placeFigures(
+        line.cells.filter((c) => isMoney(c.text) && !dates.includes(c) && c.x0 >= firstAfterX - 40),
+        after,
+        fromHeading,
+      ),
+    ]);
     for (const cell of line.cells) {
-      if (looksLikeDate(cell.text) && dates < dateCols.length && cell.x1 < firstNumX) {
-        cells[dateCols[dates++]!] = cell.text;
+      if (placed.has(cell)) {
+        cells[placed.get(cell)!] = cell.text;
+        numbers++;
         continue;
       }
-      if (looksLikeAmount(cell.text) && /[.,]\d/.test(cell.text) && cell.x0 >= firstNumX - 40) {
-        let best = numCols[0]!;
-        let bestD = Infinity;
-        for (const i of numCols) {
-          const c = cols[i]!;
-          const d = Math.min(
-            Math.abs(cell.x1 - c.x1),
-            Math.abs((cell.x0 + cell.x1) / 2 - (c.x0 + c.x1) / 2),
-          );
-          if (d < bestD) {
-            best = i;
-            bestD = d;
-          }
-        }
-        cells[best] = cell.text;
-        numbers++;
+      if (dates.includes(cell)) {
+        cells[dateCols[dates.indexOf(cell)]!] = cell.text;
         continue;
       }
       const center = (cell.x0 + cell.x1) / 2;
@@ -179,7 +216,7 @@ export function linesToTable(lines: readonly Line[]): string[][] | null {
         cells[curIdx] = cell.text;
       else cells[descIdx] = `${cells[descIdx]} ${cell.text}`.trim();
     }
-    if (dates > 0) {
+    if (dates.length) {
       row = cells;
       out.push(row);
     } else if (
@@ -209,9 +246,7 @@ function clusterTable(lines: readonly Line[]): string[][] | null {
   const rows = lines.filter((l) => l.cells[0] && looksLikeDate(l.cells[0].text));
   if (rows.length < 2) return null;
   const edges: number[] = [];
-  for (const l of rows)
-    for (const c of l.cells.slice(1))
-      if (looksLikeAmount(c.text) && /[.,]\d/.test(c.text)) edges.push(c.x1);
+  for (const l of rows) for (const c of l.cells.slice(1)) if (isMoney(c.text)) edges.push(c.x1);
   edges.sort((a, b) => a - b);
   const clusters: number[][] = [];
   for (const e of edges) {
@@ -233,14 +268,15 @@ function clusterTable(lines: readonly Line[]): string[][] | null {
   for (const l of rows) {
     const nums: string[] = Array<string>(centers.length).fill('');
     const text: string[] = [];
-    for (const c of l.cells.slice(1)) {
-      if (looksLikeAmount(c.text) && /[.,]\d/.test(c.text)) {
-        let best = 0;
-        centers.forEach((x, i) => {
-          if (Math.abs(c.x1 - x) < Math.abs(c.x1 - centers[best]!)) best = i;
-        });
-        nums[best] = c.text;
-      } else if (!looksLikeDate(c.text) || text.length) text.push(c.text);
+    const rest = l.cells.slice(1);
+    const placed = placeFigures(
+      rest.filter((c) => isMoney(c.text)),
+      [...centers.keys()],
+      (c, i) => Math.abs(c.x1 - centers[i]!),
+    );
+    for (const c of rest) {
+      if (placed.has(c)) nums[placed.get(c)!] = c.text;
+      else if (!looksLikeDate(c.text) || text.length) text.push(c.text);
     }
     out.push([l.cells[0]!.text, text.join(' '), ...nums]);
   }

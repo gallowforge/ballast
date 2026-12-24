@@ -51,13 +51,13 @@ The score is the share of mutants that were caught: killed and timed out, over k
 | ---------------------------- | ------: | -----: | --------: | -------: | ----------: | -----: | -----: |
 | First run, 21 files          |   5,347 |  3,493 |        17 |    1,681 |         136 |     20 | 65.89% |
 | First run, the 18 files kept |   4,144 |  2,905 |        17 |    1,082 |         120 |     20 | 70.85% |
-| Now, the 18 files            |   4,155 |  3,907 |        16 |      205 |           8 |     19 | 94.85% |
+| Now, the 18 files            |   4,188 |  3,939 |        16 |      206 |           8 |     19 | 94.87% |
 
 - **Timed out** is a mutant that turns a loop endless. The run stops it, and it counts as caught.
 - **Not covered** is a mutant in code no test reaches. It counts as survived.
 - **Errors** are mutants that make a file throw as it is loaded, such as an emptied word list, so that no test can start. Stryker reports them apart and counts them on neither side.
 
-Between the first run and now, 389 unit tests were added, in the files named `*.edges.test.ts`, and no existing test was changed or removed. Two survivors were real faults and were fixed: a runway without a salary that spent the savings to exactly nothing was reported as lasting, and a money-in heading followed by a currency (`Money in USD`) was not recognised. Both are in the [changelog](../CHANGELOG.md).
+Between the first run and now, 397 unit tests were added, in the files named `*.edges.test.ts`, and no existing test was changed or removed. Two survivors were real faults and were fixed: a runway without a salary that spent the savings to exactly nothing was reported as lasting, and a money-in heading followed by a currency (`Money in USD`) was not recognised. Reading the survivors of the PDF reader turned up two more: a statement with its amounts left of the date gave no rows, and a stray figure could take the place of an amount. All four are in the [changelog](../CHANGELOG.md). After the last two fixes `pdf-layout.ts` was run again on its own; the other 17 files did not change.
 
 By file:
 
@@ -73,7 +73,7 @@ By file:
 | `import/detect.ts`     |     336 |    315 |         0 |       21 |           0 |      0 |  93.75% |
 | `import/file.ts`       |     350 |    338 |         2 |        9 |           1 |      0 |  97.14% |
 | `import/importer.ts`   |     126 |    121 |         0 |        5 |           0 |      0 |  96.03% |
-| `import/pdf-layout.ts` |     481 |    466 |         0 |       15 |           0 |      0 |  96.88% |
+| `import/pdf-layout.ts` |     514 |    498 |         0 |       16 |           0 |      0 |  96.89% |
 | `import/statement.ts`  |     338 |    321 |         2 |       13 |           1 |      1 |  95.85% |
 | `import/values.ts`     |     570 |    509 |         1 |       58 |           2 |      0 |  89.47% |
 | `import/words.ts`      |      54 |     43 |         0 |        0 |           0 |     11 | 100.00% |
@@ -84,7 +84,7 @@ By file:
 
 ## The survivors that remain
 
-213 mutants are left: 205 survived and 8 not covered. Each was read. All but four change nothing a test could see; those four are listed last, with what a test for them would have to pin. The number after each entry is how many mutants it accounts for.
+214 mutants are left: 206 survived and 8 not covered. Each was read. All but three change nothing a test could see; those three are listed last, with what a test for them would have to pin. The number after each entry is how many mutants it accounts for.
 
 ### `money/money.ts` (22)
 
@@ -175,20 +175,20 @@ By file:
 - **The decimal mark of a column.** The line that counts a value as "dot" is repeated by the catch-all two lines below it (15). The other patterns differ only on text with something before the first group of digits or after the last digit, which is not an amount (5). A value that fits both readings is counted, and only "none" or "some" is asked (1). `1.234` unanchored still needs the three digits at the end (1).
 - **Reading an amount.** Spaces are single before the debit or credit mark is looked for (2). An empty cell or a lone dash is refused by the digit pattern too (2). `D` and `S` only ever begin a mark (1), and the letters of a mark are stripped with the currency unit when they are not cut off (1). Brackets, a trailing minus and a trailing plus found anywhere else leave text the digit pattern refuses (4). Indian grouping unanchored still needs its groups to the end (1). A whole part that is never missing (1, not covered). The decimal mark tried second is any mark that is not a comma (1).
 
-### `import/pdf-layout.ts` (15: 14 here, 1 under "Not pinned")
+### `import/pdf-layout.ts` (16)
 
 - Runs on one line are put in order again when cells are built (1). A doubled space between runs is collapsed afterwards (2), and a blank cell is dropped before it gets there (1).
 - **Starting values** that are overwritten before they are read: the heading's row, the last page (2).
 - A description column made up after the last date only has to sort after it (2).
+- A money heading that ends exactly where the date heading begins, on either side of the comparison: two headings that touch are read as one (2).
 - A line's text joined with or without spaces, trimmed or not, reads the same to the footer and balance patterns (2).
 - **Without headings.** One row cannot make a pair (1), a stray starting value forms a group of one and is dropped (1), and the date cell is never an amount, so it may be looked at or skipped (2).
 
-### Not pinned (4)
+### Not pinned (3)
 
-These four do change what Ballast returns, but only for input it cannot read as a statement with or without the change.
+These three do change what Ballast returns, but only for input it cannot read as a statement with or without the change.
 
 - **`values.ts`, date order** (3). The patterns that decide day-first, month-first or year-first are looser in these mutants only for text `parseDate` refuses: a date with words in front of it, a one-digit year, nine or more digits run together. A test would pin the order reported for a column that holds no dates.
-- **`pdf-layout.ts`, an amount in the first column** (1). The mutant drops the first column from the money columns. It differs only for a table that opens with an amount, left of the date. That layout is not read with or without the change, since dates are looked for to the left of the amounts: the original returns no rows, the mutant rows with the amount in the description.
 
 ## Tests left out of the run
 

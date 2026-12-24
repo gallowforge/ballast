@@ -334,6 +334,126 @@ describe('cells under the header', () => {
   });
 });
 
+describe('money left of the date', () => {
+  it('is read under its heading, beside a balance on the right', () => {
+    const t = table(
+      item('Amount', 40, 20),
+      item('Date', 120, 20),
+      item('Description', 200, 20),
+      item('Balance', 400, 20),
+      right('1.50', 70, 40),
+      item('02/11/2026', 110, 40),
+      item('Coffee', 200, 40),
+      item('7.25', 240, 40),
+      right('98.50', 435, 40),
+      right('2.50', 70, 60),
+      item('03/11/2026', 120, 60),
+      item('Tea', 200, 60),
+      right('96.00', 435, 60),
+    );
+    expect(t).toEqual([
+      ['Amount', 'Date', 'Description', 'Balance'],
+      ['1.50', '02/11/2026', 'Coffee 7.25', '98.50'],
+      ['2.50', '03/11/2026', 'Tea', '96.00'],
+    ]);
+  });
+  it('is read when every heading stands left of the date, as in a right-to-left statement', () => {
+    const t = table(
+      item('Balance', 40, 20),
+      item('Credit', 110, 20),
+      item('Debit', 180, 20),
+      item('Description', 280, 20),
+      item('Date', 420, 20),
+      right('98.50', 75, 40),
+      right('1.50', 205, 40),
+      item('Coffee', 280, 40),
+      item('7.25', 330, 40),
+      item('02/11/2026', 405, 40),
+      right('108.50', 75, 60),
+      right('10.00', 140, 60),
+      item('Refund', 280, 60),
+      item('03/11/2026', 405, 60),
+    );
+    expect(t).toEqual([
+      ['Balance', 'Credit', 'Debit', 'Description', 'Date'],
+      ['98.50', '', '1.50', 'Coffee 7.25', '02/11/2026'],
+      ['108.50', '10.00', '', 'Refund', '03/11/2026'],
+    ]);
+  });
+  /** Amount ends at 70; the date heading starts at `dateX`, a balance ends at 535. */
+  const row = (dateX: number, ...cells: TextItem[]) =>
+    table(
+      item('Amount', 40, 20),
+      item('Date', dateX, 20),
+      item('Description', 300, 20),
+      item('Balance', 500, 20),
+      ...cells,
+    );
+  it('reaches forty units past the last heading left of the date', () => {
+    const t = (x1: number) => row(200, right('1.50', x1, 40), item('02/11/2026', 200, 40))![1];
+    expect(t(110)).toEqual(['1.50', '02/11/2026', '', '']);
+    expect(t(111)).toEqual(['', '02/11/2026', '1.50', '']);
+  });
+  it('is read close to the date too', () => {
+    expect(row(100, right('1.50', 100, 40), item('02/11/2026', 107, 40))![1]).toEqual([
+      '1.50',
+      '02/11/2026',
+      '',
+      '',
+    ]);
+    expect(row(80, right('1.50', 60, 40), item('2/11/26', 75, 40))![1]).toEqual([
+      '1.50',
+      '2/11/26',
+      '',
+      '',
+    ]);
+  });
+  it('is only what is written like money', () => {
+    expect(
+      row(200, item('POS', 40, 40), right('1.50', 90, 40), item('02/11/2026', 200, 40))![1],
+    ).toEqual(['1.50', '02/11/2026', 'POS', '']);
+    expect(row(200, item('POS', 40, 40), item('02/11/2026', 200, 40))![1]).toEqual([
+      '',
+      '02/11/2026',
+      'POS',
+      '',
+    ]);
+  });
+});
+
+describe('two figures for one column', () => {
+  it('leave the nearer one in it, whichever is written first, and the other in the text', () => {
+    const line = (...items: TextItem[]) =>
+      table(...head(), item('02/11/2026', 40, 40), ...items)![1];
+    expect(line(item('Fee', 120, 40), right('7.25', 290, 40), right('1.50', 325, 40))).toEqual([
+      '02/11/2026',
+      'Fee 7.25',
+      '1.50',
+      '',
+      '',
+    ]);
+    expect(line(item('Fee', 120, 40), right('1.50', 325, 40), right('7.25', 353, 40))).toEqual([
+      '02/11/2026',
+      'Fee 7.25',
+      '1.50',
+      '',
+      '',
+    ]);
+  });
+  it('leave the first one in it when both are as near', () => {
+    expect(
+      table(
+        item('Date', 40, 20),
+        item('Description', 120, 20),
+        item('Debit', 300, 20),
+        item('02/11/2026', 40, 40),
+        right('1.5', 320 - 12, 40),
+        right('2.5', 325 + 12, 40),
+      )![1],
+    ).toEqual(['02/11/2026', '2.5', '1.5']);
+  });
+});
+
 describe('a number under a wide heading', () => {
   it('goes by the middle of the heading when its right edge is nearer the column before', () => {
     // Debit spans 250 to 275. Credit is a hundred units wide, 300 to 400, and the number sits at
@@ -521,6 +641,28 @@ describe('a PDF table with no header', () => {
       ['2.50', '93.50'],
       ['3.50', ''],
     ]);
+  });
+});
+
+describe('a stray figure in a table with no header', () => {
+  const row = (y: number, day: string, ...numbers: [string, number][]) => [
+    item(`${day}/11/2026`, 40, y),
+    item('Card', 120, y),
+    ...numbers.map(([n, x1]) => right(n, x1, y)),
+  ];
+  it('stays in the text and never takes the place of the amount', () => {
+    for (const stray of [250, 360]) {
+      const t = table(
+        ...row(10, '01', ['1.50', 330], ['98.50', 420]),
+        ...row(20, '02', ['0.92', stray], ['2.50', 330], ['96.00', 420]),
+        ...row(30, '03', ['3.50', 330], ['92.50', 420]),
+      );
+      expect(t!.slice(1)).toEqual([
+        ['01/11/2026', 'Card', '1.50', '98.50'],
+        ['02/11/2026', 'Card 0.92', '2.50', '96.00'],
+        ['03/11/2026', 'Card', '3.50', '92.50'],
+      ]);
+    }
   });
 });
 

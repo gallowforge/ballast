@@ -1,6 +1,6 @@
 {
   "name": "ballast",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "type": "module",
   "description": "Ballast turns savings into a monthly salary: what is safe to spend today, and how long the money lasts. Offline, no account, no server.",

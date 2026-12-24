@@ -2,17 +2,19 @@
 
 Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
 
-## Unreleased
+## 1.3.1 (2026-12-24)
 
 ### Added
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): what is welcome, how to build and test, what CI runs and what a change needs before it is merged.
-- **Mutation testing of the arithmetic and the statement reader.** `npm run mutation` changes that code one small piece at a time and runs the unit tests against each change; a workflow repeats it every week and fails if the score falls. The scope, the score and every survivor that remains are in [docs/mutation-testing.md](docs/mutation-testing.md). It asked for 389 more unit tests, and found the two faults below.
+- **Mutation testing of the arithmetic and the statement reader.** `npm run mutation` changes that code one small piece at a time and runs the unit tests against each change; a workflow repeats it every week and fails if the score falls. The scope, the score and every survivor that remains are in [docs/mutation-testing.md](docs/mutation-testing.md). It asked for 397 more unit tests, and led to the four faults below.
 
 ### Fixed
 
 - **Runway without a salary.** When an average month spent the savings down to exactly nothing, Runway and Home said "Your savings keep up with you". They now name the month that can no longer be paid.
 - **A money-in heading followed by a currency** (`Money in USD`, `Paid in GBP`) was not recognised, so that column had to be matched by hand.
+- **A PDF statement with its amounts left of the date** gave no rows. That is how right-to-left statements are printed. Money columns are now read on either side of the date.
+- **A stray figure in a PDF line**, such as an exchange rate in the description, could take the place of the amount. A column now keeps the figure nearest to it, and the other stays in the description.
 
 ## 1.3.0 (2026-12-24)
 
