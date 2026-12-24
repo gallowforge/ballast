@@ -21,6 +21,8 @@ The report is written to `reports/mutation/mutation.html`, with the same data in
 npm run mutation -- --mutate src/lib/money/fx.ts
 ```
 
+A run narrowed like this is for looking at those files and is not held to the threshold below, which is for the whole scope: one file's own score may be under it.
+
 [`mutation.yml`](../.github/workflows/mutation.yml) runs the same command once a week and on demand, keeps the report as an artifact, and fails when the score falls under 94%, the `break` threshold in `stryker.config.json`.
 
 ## Scope
