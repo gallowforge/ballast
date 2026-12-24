@@ -4,9 +4,9 @@ Turns your savings into a monthly salary that lasts, and tells you what is safe 
 
 [![CI](https://img.shields.io/github/actions/workflow/status/gallowforge/ballast/ci.yml?branch=main&label=CI)](https://github.com/gallowforge/ballast/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/gallowforge/ballast)](https://github.com/gallowforge/ballast/releases/latest) [![Licence](https://img.shields.io/github/license/gallowforge/ballast)](LICENSE)
 
-<a href="https://gallowforge.github.io/ballast/home/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/home-dark.webp"><img src="docs/readme/home-light.webp" alt="The Home screen with the demo data: 73.99 USD is safe to spend today, payday is in 13 days, and the month's salary, spending, bills still to come and money free to spend are listed beside it." width="840"></picture></a>
+<a href="https://gallowforge.dev/ballast/home/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/home-dark.webp"><img src="docs/readme/home-light.webp" alt="The Home screen with the demo data: 73.99 USD is safe to spend today, payday is in 13 days, and the month's salary, spending, bills still to come and money free to spend are listed beside it." width="840"></picture></a>
 
-**[Live demo](https://gallowforge.github.io/ballast/home/?demo=1)** · [Open the app](https://gallowforge.github.io/ballast/) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Design notes](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
+**[Live demo](https://gallowforge.dev/ballast/home/?demo=1)** · [Open the app](https://gallowforge.dev/ballast/) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Design notes](docs/DESIGN.md) · [Changelog](CHANGELOG.md)
 
 Living on savings is a guessing game. A banking app shows a balance, a budgeting app assumes a paycheck, and neither says how much you can spend today or whether the money lasts until the date you need it to.
 
@@ -14,7 +14,7 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 
 ## See how long your savings last
 
-<a href="https://gallowforge.github.io/ballast/runway/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/runway-dark.webp"><img src="docs/readme/runway-light.webp" alt="The Runway screen: your savings carry you to September 2028, 22 salaries of 3,100.00 USD from 59,322.40 USD in savings, drawn as a road that ends at the last salary, with a flag at the Back to work date." width="840"></picture></a>
+<a href="https://gallowforge.dev/ballast/runway/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/runway-dark.webp"><img src="docs/readme/runway-light.webp" alt="The Runway screen: your savings carry you to September 2028, 22 salaries of 3,100.00 USD from 59,322.40 USD in savings, drawn as a road that ends at the last salary, with a flag at the Back to work date." width="840"></picture></a>
 
 - **Salaries left, and the month they stop.** Every known income and yearly cost, payday by payday, counted in full paydays that keep you above a floor you choose. The exact staircase of figures sits under the road.
 - **A date to reach.** A new job, a launch, the month income starts again. Ballast says whether you get there and with how much to spare, or how many paydays short you fall.
@@ -32,7 +32,7 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 
 ## Import a statement and have it checked to the cent
 
-<a href="https://gallowforge.github.io/ballast/import/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/import-dark.webp"><img src="docs/readme/import-light.webp" alt="The import review of the sample statement: all 35 rows match the statement's running balance to the last cent, with 2,547.38 USD out and 3,629.47 USD in, and the first row ready to import." width="840"></picture></a>
+<a href="https://gallowforge.dev/ballast/import/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/import-dark.webp"><img src="docs/readme/import-light.webp" alt="The import review of the sample statement: all 35 rows match the statement's running balance to the last cent, with 2,547.38 USD out and 3,629.47 USD in, and the first row ready to import." width="840"></picture></a>
 
 - **Every row checked.** Each line's balance must equal the one before plus its amount. When they all agree, nothing was misread, and Ballast says so; when some do not, it lists them. Without signs on the amounts, the balance decides which way the money went.
 - **Any bank, no bank in particular.** There are no profiles for named banks. One reader takes a PDF or CSV from anywhere: it recognises column headings in about twenty languages, works the columns out from their values when it does not know the headings, and lets you match them by hand before anything is imported.
@@ -42,7 +42,7 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 
 ## See where the money went
 
-<a href="https://gallowforge.github.io/ballast/insights/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/insights-dark.webp"><img src="docs/readme/insights-light.webp" alt="The Insights screen: 2,135.02 USD spent this month so far, 6% more than the period before, over a strip of category colours led by Rent and home at 1,414.00." width="840"></picture></a>
+<a href="https://gallowforge.dev/ballast/insights/?demo=1"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/insights-dark.webp"><img src="docs/readme/insights-light.webp" alt="The Insights screen: 2,135.02 USD spent this month so far, 6% more than the period before, over a strip of category colours led by Rent and home at 1,414.00." width="840"></picture></a>
 
 - **One page.** The month, or the last three, six or twelve: one strip of categories with the change from before, money in and out month by month, a calendar of every day's spending, the places you spend most, and the most expensive day of the week.
 - **Plain observations.** Spending against the same point last month, the category that rose most, a purchase much bigger than usual, how much of last month's income you kept. Each needs enough data to be fair.
@@ -76,7 +76,7 @@ connect-src 'self'
 
 ## Quickstart
 
-**Use it.** Open [gallowforge.github.io/ballast](https://gallowforge.github.io/ballast/). Start with two balances, a salary and a date, import a statement, or look around five months of made-up demo data first. To install it, use the browser's own install or "Add to Home Screen" command; it then opens in its own window and works offline.
+**Use it.** Open [gallowforge.dev/ballast](https://gallowforge.dev/ballast/). Start with two balances, a salary and a date, import a statement, or look around five months of made-up demo data first. To install it, use the browser's own install or "Add to Home Screen" command; it then opens in its own window and works offline.
 
 **Run it.** You need Node 22.23.4 or newer and npm; nothing else.
 
@@ -91,7 +91,7 @@ npm run dev        # http://localhost:4321
 
 ## How it works
 
-Every calculation is a pure function in [`src/lib`](src/lib) with tests beside it, and the [how-it-works page](https://gallowforge.github.io/ballast/about/) explains each in plain words.
+Every calculation is a pure function in [`src/lib`](src/lib) with tests beside it, and the [how-it-works page](https://gallowforge.dev/ballast/about/) explains each in plain words.
 
 | Question            | Method                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -254,4 +254,4 @@ What Ballast does not do, and what has and has not been proven.
 - Contributing: issues and pull requests are welcome. Run `npm run verify` first, and send statement layouts from other banks as made-up fixtures that follow the real layout, never real statements.
 - Licence: [MIT](LICENSE). Third-party components and their licences are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Made by [Ali Husain](https://gallowforge.github.io).
+Made by [Ali Husain](https://gallowforge.dev).

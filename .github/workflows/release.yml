@@ -53,7 +53,7 @@ jobs:
       - name: Build for the published address
         run: npm run build && npm run budget
         env:
-          SITE_URL: https://${{ github.repository_owner }}.github.io
+          SITE_URL: ${{ github.repository_owner == 'gallowforge' && 'https://gallowforge.dev' || format('https://{0}.github.io', github.repository_owner) }}
           BASE_PATH: /${{ github.event.repository.name }}/
 
       - name: Archive the site, with checksums
@@ -67,7 +67,7 @@ jobs:
           (cd dist && zip -q -r -X "../$name.zip" .)
           sha256sum "$name.tar.gz" "$name.zip" > SHA256SUMS
           cat SHA256SUMS
-          site="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          site="${{ github.repository_owner == 'gallowforge' && 'https://gallowforge.dev' || format('https://{0}.github.io', github.repository_owner) }}/${{ github.event.repository.name }}/"
           cat >> "$RUNNER_TEMP/notes.md" <<EOF
 
           ### Files
