@@ -14,7 +14,12 @@ import { memoryPersistence } from '../store/persist';
 import * as store from '../store/store';
 import { data, savings, spending, txn, wallet } from './fixtures';
 
-beforeEach(() => store.__reset());
+// A test may end with writes still queued. They are let through before the store is reset, so
+// none of them lands in the next test's storage.
+beforeEach(async () => {
+  await store.flush();
+  store.__reset();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the store', () => {

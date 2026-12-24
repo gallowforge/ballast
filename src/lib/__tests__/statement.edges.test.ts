@@ -1,0 +1,446 @@
+import { describe, expect, it } from 'vitest';
+import type { Mapping, Role } from '../import/detect';
+import { parseStatement } from '../import/statement';
+import { phrases } from '../import/words';
+
+const HEAD: Record<Role, string> = {
+  date: 'Date',
+  valueDate: 'Value date',
+  description: 'Description',
+  debit: 'Debit',
+  credit: 'Credit',
+  amount: 'Amount',
+  balance: 'Balance',
+  currency: 'Currency',
+  reference: 'Reference',
+  type: 'Type',
+  ignore: '',
+};
+
+/** Reads rows under the given columns, with the mapping stated instead of worked out. */
+function read(columns: Role[], rows: string[][], more: Partial<Mapping> & { exp?: number } = {}) {
+  const { exp = 3, ...mapping } = more;
+  return parseStatement(
+    [columns.map((c) => HEAD[c]), ...rows],
+    { header: 0, columns, dateOrder: 'dmy', decimal: '.', ...mapping },
+    { exp },
+  );
+}
+const amounts = (s: ReturnType<typeof read>) => s.rows.map((r) => r.amount);
+
+const DDCB: Role[] = ['date', 'description', 'debit', 'credit', 'balance'];
+const DAB: Role[] = ['date', 'description', 'amount', 'balance'];
+
+describe('columns, at the edges', () => {
+  it('signs debit and credit columns with no balance to lean on', () => {
+    const s = read(
+      ['date', 'description', 'debit', 'credit'],
+      [
+        ['02/11/2026', 'A', '4.250', ''],
+        ['03/11/2026', 'B', '', '1.000'],
+      ],
+    );
+    expect(amounts(s)).toEqual([-4250, 1000]);
+    expect(s.reconciliation.closing).toBeUndefined();
+    expect(s.reconciliation.opening).toBeUndefined();
+  });
+  it('reads a statement with only a debit column, or only a credit column', () => {
+    expect(amounts(read(['date', 'description', 'debit'], [['02/11/2026', 'A', '4.250']]))).toEqual(
+      [-4250],
+    );
+    expect(
+      amounts(read(['date', 'description', 'credit'], [['02/11/2026', 'A', '4.250']])),
+    ).toEqual([4250]);
+  });
+  it('reads money from the first column', () => {
+    expect(amounts(read(['debit', 'date', 'description'], [['4.250', '02/11/2026', 'A']]))).toEqual(
+      [-4250],
+    );
+    expect(
+      amounts(read(['credit', 'date', 'description'], [['4.250', '02/11/2026', 'A']])),
+    ).toEqual([4250]);
+    expect(
+      amounts(read(['amount', 'date', 'description'], [['-4.250', '02/11/2026', 'A']])),
+    ).toEqual([-4250]);
+  });
+  it('goes by debit and credit when there is an amount column as well', () => {
+    const s = read(
+      ['date', 'description', 'debit', 'credit', 'amount'],
+      [['02/11/2026', 'A', '4.250', '', '4.250']],
+    );
+    expect(amounts(s)).toEqual([-4250]);
+  });
+  it('trims cells, joins inner spaces and reads the reference and the currency', () => {
+    const s = read(
+      ['date', 'description', 'amount', 'reference', 'currency'],
+      [
+        [' 02/11/2026 ', '  Coffee \t  shop ', ' -1.500 ', ' REF1 ', ' KWD '],
+        ['03/11/2026', 'Tea', '-1.000', '', ''],
+        ['04/11/2026', 'Short row', '-2.000'],
+      ],
+    );
+    expect(s.rows[0]).toEqual({
+      line: 2,
+      date: '2026-11-02',
+      description: 'Coffee shop',
+      amount: -1500,
+      reference: 'REF1',
+      currency: 'KWD',
+    });
+    expect(s.rows[1]!.reference).toBeUndefined();
+    expect(s.rows[1]!.currency).toBeUndefined();
+    expect(s.rows[2]!.reference).toBeUndefined();
+    expect(s.rows[2]!.currency).toBeUndefined();
+  });
+  it('leaves the description empty when no column holds one', () => {
+    const s = read(['date', 'amount'], [['02/11/2026', '-1.500']]);
+    expect(s.rows[0]!.description).toBe('');
+    expect(s.rows[0]!.currency).toBeUndefined();
+  });
+});
+
+describe('the decimal mark of a statement', () => {
+  it('takes a lone dot before three digits as grouping unless the currency has three decimals', () => {
+    const rows = [
+      ['02/11/2026', 'A', '1.234'],
+      ['03/11/2026', 'B', '2.500'],
+    ];
+    const cols: Role[] = ['date', 'description', 'credit'];
+    expect(amounts(read(cols, rows, { exp: 2 }))).toEqual([123_400, 250_000]);
+    expect(amounts(read(cols, rows, { exp: 3 }))).toEqual([1234, 2500]);
+    expect(
+      amounts(read(['credit', 'date', 'description'], [['1.234', '02/11/2026', 'A']], { exp: 2 })),
+    ).toEqual([123_400]);
+  });
+  it('keeps to a comma once the mapping says comma', () => {
+    const s = read(['date', 'description', 'credit'], [['02/11/2026', 'A', '12,500']], {
+      decimal: ',',
+    });
+    expect(amounts(s)).toEqual([12_500]);
+  });
+  it('does not go by anything above the heading row', () => {
+    const s = parseStatement(
+      [
+        ['Statement', 'No.', '12.50'],
+        ['Date', 'Description', 'Credit'],
+        ['02/11/2026', 'A', '2.500'],
+      ],
+      { header: 1, columns: ['date', 'description', 'credit'], dateOrder: 'dmy', decimal: '.' },
+      { exp: 2 },
+    );
+    expect(s.rows.map((r) => r.amount)).toEqual([250_000]);
+  });
+});
+
+describe('lines that are not transactions', () => {
+  it('passes over blank lines without a word', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'A', '-1.000', ''],
+      ['', '', '', ''],
+      ['  ', ' ', '\t', ''],
+      ['03/11/2026', 'B', '-2.000', ''],
+    ]);
+    expect(s.skipped).toEqual([]);
+    expect(s.rows).toHaveLength(2);
+  });
+  it('finds the opening and closing words anywhere in the description', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Your opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '-1.000', '99.000'],
+      ['30/11/2026', 'Your closing balance', '', '99.000'],
+    ]);
+    expect(s.rows).toHaveLength(1);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 99_000, checked: 1 });
+  });
+  it('finds them in another column when the line has no date', () => {
+    const s = read(DAB, [
+      ['Opening balance', '', '', '100.000'],
+      ['02/11/2026', 'A', '-1.000', '99.000'],
+      ['Closing balance', '', '', '99.000'],
+    ]);
+    expect(s.rows).toHaveLength(1);
+    expect(s.skipped).toEqual([]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 99_000, matched: 1 });
+  });
+  it('takes them as whole words only', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'Preopening balance check', '-1.000', ''],
+      ['03/11/2026', 'Enclosing balance sheet', '-2.000', ''],
+    ]);
+    expect(amounts(s)).toEqual([-1000, -2000]);
+  });
+  it('keeps a dated transaction that has the words outside its description', () => {
+    const s = read(
+      ['date', 'description', 'amount', 'reference'],
+      [
+        ['02/11/2026', 'A', '-1.000', 'B/F 2291'],
+        ['03/11/2026', 'B', '-2.000', 'C/F 2292'],
+      ],
+    );
+    expect(amounts(s)).toEqual([-1000, -2000]);
+  });
+  it('does not make a transaction of an opening line that repeats its figure', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '100.000', '100.000'],
+      ['02/11/2026', 'A', '1.000', '', '99.000'],
+    ]);
+    expect(amounts(s)).toEqual([-1000]);
+    expect(s.reconciliation.opening).toBe(100_000);
+  });
+  it('reads the opening figure from the amount or the credit column, and the closing one from the amount', () => {
+    const a = read(
+      ['date', 'description', 'amount'],
+      [
+        ['01/11/2026', 'Opening balance', '100.000'],
+        ['30/11/2026', 'Closing balance', '90.000'],
+      ],
+    );
+    expect(a.reconciliation).toMatchObject({ opening: 100_000, closing: 90_000 });
+    const c = read(
+      ['date', 'description', 'debit', 'credit'],
+      [['01/11/2026', 'Opening balance', '', '100.000']],
+    );
+    expect(c.reconciliation.opening).toBe(100_000);
+  });
+  it('changes nothing for an opening or closing line with no figure', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '', ''],
+      ['02/11/2026', 'A', '1.000', '', '99.000'],
+      ['30/11/2026', 'Closing balance', '', '', ''],
+    ]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 99_000 });
+    const none = read(
+      ['date', 'description', 'debit', 'credit'],
+      [
+        ['01/11/2026', 'Opening balance', '', ''],
+        ['30/11/2026', 'Closing balance', '', ''],
+      ],
+    );
+    expect(none.reconciliation.opening).toBeUndefined();
+    expect(none.reconciliation.closing).toBeUndefined();
+  });
+  it('takes a line of totals only when it starts with the word', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'A', '-1.000', ''],
+      ['', 'Total', '-1.000', ''],
+      ['', 'Payment total due', '', ''],
+    ]);
+    expect(s.skipped).toEqual([]);
+    expect(s.rows[0]!.description).toBe('A Payment total due');
+  });
+  it('adds a line of text to the transaction above, and skips one that carries money', () => {
+    const s = read(DAB, [
+      ['02/11/2026', '', '-1.000', ''],
+      ['', 'More about it', '', ''],
+      ['', 'A stray figure', '5.000', ''],
+      ['', 'Another', '', '7.000'],
+    ]);
+    expect(s.rows[0]!.description).toBe('More about it');
+    expect(s.skipped).toEqual([
+      { line: 4, reason: 'No date' },
+      { line: 5, reason: 'No date' },
+    ]);
+  });
+  it('skips a dated line with no amount and no balance, and says why', () => {
+    const s = read(
+      ['date', 'description', 'debit', 'credit'],
+      [
+        ['02/11/2026', 'A', '', ''],
+        ['03/11/2026', 'B', '1.000', ''],
+      ],
+    );
+    expect(s.skipped).toEqual([{ line: 2, reason: 'No amount' }]);
+    expect(amounts(s)).toEqual([-1000]);
+  });
+  it('reads an empty statement', () => {
+    const s = read(DAB, []);
+    expect(s).toMatchObject({ rows: [], skipped: [], descending: false });
+    expect(s.from).toBeUndefined();
+    expect(s.to).toBeUndefined();
+  });
+});
+
+describe('a debit or credit column beside the amount', () => {
+  const cols: Role[] = ['date', 'description', 'amount', 'type', 'balance'];
+
+  it('decides the direction, with a dot after the mark or without', () => {
+    const s = read(cols, [
+      ['02/11/2026', 'A', '1.000', 'Dr.', ''],
+      ['03/11/2026', 'B', '-2.000', 'CR', ''],
+      ['04/11/2026', 'C', '3.000', 'Dr..', ''],
+      ['05/11/2026', 'D', '4.000', 'Card', ''],
+      ['06/11/2026', 'E', '5.000', 'D R', ''],
+    ]);
+    expect(amounts(s)).toEqual([-1000, 2000, -3000, 4000, 5000]);
+  });
+  it('counts as a sign, so the first line is not guessed', () => {
+    const s = read(cols, [
+      ['02/11/2026', 'Coffee', '1.500', 'CR', '101.500'],
+      ['03/11/2026', 'Tea', '1.000', 'DR', '100.500'],
+    ]);
+    expect(amounts(s)).toEqual([1500, -1000]);
+    expect(s.reconciliation).toMatchObject({ unverified: [], opening: 100_000, matched: 1 });
+  });
+});
+
+describe('the running balance, at the edges', () => {
+  it('works an amount out of the balance when the line has none', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '', '100.000'],
+      ['02/11/2026', 'A', '1.000', '', '99.000'],
+      ['03/11/2026', 'Fee', '', '', '98.500'],
+      ['04/11/2026', 'Unreadable', 'n/a', '', '98.000'],
+    ]);
+    expect(amounts(s)).toEqual([-1000, -500, -500]);
+    expect(s.reconciliation).toMatchObject({ checked: 3, matched: 3, mismatched: [], inferred: 2 });
+    const one = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'Unreadable', 'n/a', '98.000'],
+    ]);
+    expect(amounts(one)).toEqual([-2000]);
+  });
+  it('trusts the debit and credit columns over the balance', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '', '100.000'],
+      ['02/11/2026', 'A', '4.250', '', '104.250'],
+    ]);
+    expect(amounts(s)).toEqual([-4250]);
+    expect(s.reconciliation).toMatchObject({ mismatched: [3], matched: 0, inferred: 0 });
+  });
+  it('trusts a signed amount over the balance', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '-4.250', '104.250'],
+    ]);
+    expect(amounts(s)).toEqual([-4250]);
+    expect(s.reconciliation).toMatchObject({ mismatched: [3], matched: 0, inferred: 0 });
+  });
+  it('flags an unsigned amount the balance does not agree with, and leaves it as written', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '1.500', '98.000'],
+    ]);
+    expect(amounts(s)).toEqual([1500]);
+    expect(s.reconciliation).toMatchObject({ mismatched: [3], matched: 0, inferred: 0 });
+  });
+  it('counts only the signs it changed', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '1.000', '99.000'],
+      ['03/11/2026', 'B', '2.000', '97.000'],
+      ['04/11/2026', 'C', '3.000', '100.000'],
+    ]);
+    expect(amounts(s)).toEqual([-1000, -2000, 3000]);
+    expect(s.reconciliation).toMatchObject({ inferred: 2, matched: 3 });
+  });
+  it('still works out an unsigned amount when other lines carry a sign', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '-1.000', '99.000'],
+      ['03/11/2026', 'B', '2.000', '97.000'],
+      ['04/11/2026', 'C', '3.000', '100.000'],
+      ['05/11/2026', 'D', '4.000', '99.000'],
+      ['06/11/2026', 'E', '5.000', '94.000'],
+    ]);
+    expect(amounts(s)).toEqual([-1000, -2000, 3000, 4000, -5000]);
+    expect(s.reconciliation).toMatchObject({ inferred: 2, matched: 4, mismatched: [6] });
+  });
+  it('carries the balance across a line that states none', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+      ['02/11/2026', 'A', '-1.500', ''],
+      ['03/11/2026', 'B', '-2.000', '96.500'],
+    ]);
+    expect(s.reconciliation).toMatchObject({ checked: 1, matched: 1, mismatched: [] });
+    expect(s.reconciliation.closing).toBe(96_500);
+  });
+  it('starts from the first line that states a balance', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'A', '-1.500', ''],
+      ['03/11/2026', 'B', '-2.000', '96.500'],
+      ['04/11/2026', 'C', '-0.500', '96.000'],
+    ]);
+    expect(s.reconciliation).toMatchObject({
+      checked: 1,
+      matched: 1,
+      mismatched: [],
+      opening: 98_500,
+      closing: 96_000,
+    });
+  });
+  it('adds what follows the last stated balance to the closing figure', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'A', '-1.500', '98.500'],
+      ['03/11/2026', 'B', '-2.000', ''],
+    ]);
+    expect(s.reconciliation.closing).toBe(96_500);
+  });
+  it('guesses the first line only when nothing in the statement carries a sign', () => {
+    const unsigned = read(DAB, [
+      ['02/11/2026', 'Coffee', '1.500', '98.500'],
+      ['03/11/2026', 'Fee', '', '98.000'],
+    ]);
+    expect(amounts(unsigned)).toEqual([-1500, -500]);
+    expect(unsigned.reconciliation).toMatchObject({ unverified: [2], opening: 100_000 });
+
+    const mixed = read(DAB, [
+      ['02/11/2026', 'Coffee', '1.500', '101.500'],
+      ['03/11/2026', 'Tea', '-2.000', '99.500'],
+    ]);
+    expect(amounts(mixed)).toEqual([1500, -2000]);
+    expect(mixed.reconciliation).toMatchObject({ unverified: [], opening: 100_000 });
+
+    const signed = read(DAB, [['02/11/2026', 'Refund reversed', '-1.500', '98.500']]);
+    expect(amounts(signed)).toEqual([-1500]);
+    expect(signed.reconciliation).toMatchObject({ unverified: [], opening: 100_000 });
+  });
+  it('takes a first line with a balance and no amount as the opening balance', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Balance', '', '100.000'],
+      ['02/11/2026', 'A', '-1.000', '99.000'],
+    ]);
+    expect(s.rows.map((r) => r.description)).toEqual(['A']);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, checked: 1, matched: 1 });
+  });
+  it('keeps the stated opening and closing balances when the lines disagree with them', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '', '100.000'],
+      ['02/11/2026', 'A', '4.250', '', '90.000'],
+      ['30/11/2026', 'Closing balance', '', '', '95.750'],
+    ]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 95_750, mismatched: [3] });
+  });
+});
+
+describe('the order of a statement', () => {
+  const order = (...days: string[]) =>
+    read(
+      ['date', 'description', 'amount'],
+      days.map((d, i) => [`${d}/11/2026`, `row ${i}`, '-1.000']),
+    );
+
+  it('is newest-first when more lines step back than forward', () => {
+    expect(order('03', '02', '01').descending).toBe(true);
+    expect(order('03', '03', '03', '02').descending).toBe(true);
+    expect(order('03', '02', '01').rows.map((r) => r.description)).toEqual([
+      'row 2',
+      'row 1',
+      'row 0',
+    ]);
+  });
+  it('is oldest-first otherwise', () => {
+    expect(order('01', '02', '03', '02').descending).toBe(false);
+    expect(order('01', '01', '01', '02').descending).toBe(false);
+    expect(order('05', '05', '05').descending).toBe(false);
+  });
+});
+
+describe('word lists', () => {
+  it('are split into phrases with single spaces and no empty entries', () => {
+    expect(phrases('Opening   Balance||b/f\n\n  Solde  précédent ')).toEqual([
+      'opening balance',
+      'b/f',
+      'solde precedent',
+    ]);
+  });
+});
