@@ -1,17 +1,10 @@
-# Contributing to Ballast
+# Working on your own copy
 
 Ballast is a static web app that pays you a monthly salary from your savings, says what is safe to spend today, and reads bank statements on the device, with every amount exact to the smallest unit.
 
-## What is welcome, and what is not
+This project is shared as it is. It takes no issues or pull requests, and there is no support. The licence is MIT, so you are free to copy it and change it.
 
-Welcome:
-
-- **A fix with a test.** A wrong figure, a statement that is misread, a screen that fails a keyboard or a screen reader.
-- **Statement layouts from other banks**, as made-up fixtures that follow the real layout. Never send a real statement, in an issue, a pull request or an email.
-- **Heading words, opening and closing words in more languages**, in `src/lib/import/words.ts`, each with a test.
-- **A test that kills a surviving mutant** listed in [docs/mutation-testing.md](docs/mutation-testing.md).
-
-Not taken:
+## What it leaves out on purpose
 
 - **Anything that connects to another site:** an exchange-rate service, sync, accounts, analytics, or fonts and scripts from somewhere else. Every page carries `connect-src 'self'`, and that stays.
 - **A profile for a named bank.** One reader takes every statement. A layout it misreads is a case for that reader, not for a branch of its own.
@@ -101,9 +94,9 @@ On every push and pull request, [`ci.yml`](.github/workflows/ci.yml) runs three 
 2. **End-to-end:** `npx playwright install --with-deps chromium`, then `npm run test:e2e` against that build, on a desktop and a phone screen.
 3. **Lighthouse:** `node scripts/lighthouse.mjs` against that build, asserting 95 on desktop and 90 on a simulated phone.
 
-`npm run verify` is the same, in the same order, on your own machine. Once a week and on demand, [`mutation.yml`](.github/workflows/mutation.yml) runs `npm run mutation` and fails if the score falls under the threshold in `stryker.config.json`. A version tag builds the release.
+`npm run verify` is the same, in the same order, on your own machine. On demand, [`mutation.yml`](.github/workflows/mutation.yml) runs `npm run mutation` and fails if the score falls under the threshold in `stryker.config.json`. A version tag builds the release.
 
-## Before a change is merged
+## Before you keep a change
 
 - **A test that fails without it.** For a calculation, a unit test; for something a person does on a screen, a browser test.
 - **CI green**, which is `npm run verify` green.
@@ -111,12 +104,6 @@ On every push and pull request, [`ci.yml`](.github/workflows/ci.yml) runs three 
 - **A line in [CHANGELOG.md](CHANGELOG.md)** under `Unreleased`, in `Added`, `Fixed` or `Changed`, saying what a person using Ballast will notice.
 - **Nothing new in the browser** without a line in [THIRD-PARTY.md](THIRD-PARTY.md), and no real statement or real name in a fixture.
 
-## Bugs and security
-
-Open an [issue](https://github.com/gallowforge/ballast/issues) for a bug: what you did, what happened, what you expected, the browser and its language, and the smallest made-up file or steps that show it.
-
-Anything that could be used against people's data goes through [SECURITY.md](SECURITY.md), not a public issue.
-
 ## Licence
 
-Ballast is under the [MIT licence](LICENSE). A contribution is made under the same licence.
+Ballast is under the [MIT licence](LICENSE).

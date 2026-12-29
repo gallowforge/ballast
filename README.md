@@ -228,7 +228,7 @@ npm run verify
 | JavaScript budget | Every page's scripts followed through their imports and summed gzipped. The PDF reader loads only when a PDF is chosen                                                                                                                                                     | Site pages 6.5 to 7.1 KB of 12; app pages 53.1 to 67.7 KB of 70                                                                                                    | `npm run budget`                             |
 | Types and format  | `astro check` in strict mode, and Prettier across the tree                                                                                                                                                                                                                 | 0 errors                                                                                                                                                           | `npm run check`, `npm run lint`              |
 
-CI runs the same on every push and pull request, and a version tag builds the release. Once a week the arithmetic and the statement reader are also mutation tested: the score and every mutant that survives are in [docs/mutation-testing.md](docs/mutation-testing.md). The sample statements in `tests/fixtures`, and behind the "Try a sample" buttons, are made up and come from `npm run fixtures`. The pictures on this page are straight captures of the built app holding its demo data, made by `npm run shots`.
+CI runs the same on every push and pull request, and a version tag builds the release. The arithmetic and the statement reader are also mutation tested, on demand: the score and every mutant that survives are in [docs/mutation-testing.md](docs/mutation-testing.md). The sample statements in `tests/fixtures`, and behind the "Try a sample" buttons, are made up and come from `npm run fixtures`. The pictures on this page are straight captures of the built app holding its demo data, made by `npm run shots`.
 
 ## Limits
 
@@ -249,9 +249,9 @@ What Ballast does not do, and what has and has not been proven.
 
 ## Security, changes and licence
 
-- Security: report a problem privately as described in [SECURITY.md](SECURITY.md).
+- Security: [SECURITY.md](SECURITY.md) says how your data is kept safe.
 - Changes: every release is in [CHANGELOG.md](CHANGELOG.md).
-- Contributing: issues and pull requests are welcome, and [CONTRIBUTING.md](CONTRIBUTING.md) says how to build, test and send a change. Run `npm run verify` first, and send statement layouts from other banks as made-up fixtures that follow the real layout, never real statements.
+- This project is shared as it is. It takes no issues or pull requests, and there is no support. The licence is MIT, so you are free to copy it and change it. [CONTRIBUTING.md](CONTRIBUTING.md) says how to build and test your own copy.
 - Licence: [MIT](LICENSE). Third-party components and their licences are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 Made by [Ali Husain](https://gallowforge.dev).

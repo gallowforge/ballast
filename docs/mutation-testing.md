@@ -6,7 +6,7 @@ Mutation testing changes the code in small ways, one at a time (a `<` into a `<=
 
 [StrykerJS](https://stryker-mutator.io) 10.2.0 with its Vitest runner, driving the project's own Vitest and its unit tests. The settings are in [`stryker.config.json`](../stryker.config.json).
 
-Stryker is not a dev dependency. It runs once a week, not on every push, so [`scripts/mutation.mjs`](../scripts/mutation.mjs) installs it at that pinned version beside the project's Vitest without touching `package.json` or the lockfile, and `npm ci` removes it again.
+Stryker is not a dev dependency. It runs on demand, not on every push, so [`scripts/mutation.mjs`](../scripts/mutation.mjs) installs it at that pinned version beside the project's Vitest without touching `package.json` or the lockfile, and `npm ci` removes it again.
 
 ## The command
 
@@ -23,7 +23,7 @@ npm run mutation -- --mutate src/lib/money/fx.ts
 
 A run narrowed like this is for looking at those files and is not held to the threshold below, which is for the whole scope: one file's own score may be under it.
 
-[`mutation.yml`](../.github/workflows/mutation.yml) runs the same command once a week and on demand, keeps the report as an artifact, and fails when the score falls under 94%, the `break` threshold in `stryker.config.json`.
+[`mutation.yml`](../.github/workflows/mutation.yml) runs the same command on demand, keeps the report as an artifact, and fails when the score falls under 94%, the `break` threshold in `stryker.config.json`.
 
 ## Scope
 
