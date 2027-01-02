@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categorize, ruleKey } from '../import/categorize';
+import { categorize, ruleKey, ruleMatches } from '../import/categorize';
 import { cleanPayee, merchantKey, titleCase } from '../import/clean';
 import type { Rule } from '../model';
 
@@ -23,6 +23,15 @@ describe('payee cleanup', () => {
       'EFTPOS PURCHASE NORTHGATE HYPERMARKET WEST QUAY AUSTRALIA',
       'Northgate Hypermarket West Quay',
     ],
+    ['CARD 4111 1111 1111 1111 BLUE HERON', 'Blue Heron'],
+    ['POS 4111 XXXX XXXX 1234 BLUE HERON', 'Blue Heron'],
+    ['POS 4111-XXXX-XXXX-1234 BLUE HERON', 'Blue Heron'],
+    ['VISA **** **** **** 1234 BLUE HERON', 'Blue Heron'],
+    ['CARD 3782 822463 10005 BLUE HERON', 'Blue Heron'],
+    ['CARD NO. ****1234 BLUE HERON', 'Blue Heron'],
+    ['POS TERMINAL 00123 BLUE HERON', 'Blue Heron'],
+    ['TERMINAL 5 DINER', 'Terminal 5 Diner'],
+    ['STUDIO 2026 1234', 'Studio 2026 1234'],
     ['12345678', '12345678'],
     ['', 'Unknown'],
   ])('%j → %j', (raw, out) => expect(cleanPayee(raw)).toBe(out));
@@ -120,6 +129,64 @@ describe('categories from statement text', () => {
     expect(categorize('POS PURCHASE MAESTRO BAKERY', 'out', []).payee).toBe('Maestro Bakery');
     expect(categorize('INTERACTIVE BLUE DOOR', 'out', []).payee).toBe('Interactive Blue Door');
   });
+  it('does not find a merchant inside another word or name', () => {
+    const cat = (text: string) => categorize(text, 'out', []).categoryId;
+    for (const text of [
+      'TRANSFER FERNANDO LOPEZ',
+      'TRANSFER WENDY MCDONALD',
+      'SHOPPERS DRUG MART KITCHENER ON',
+      'ACE HARDWARE DUBAI UNITED ARAB EMIRATES',
+      'HOSTELERIA DEL SUR',
+      'ECHEANCE PRET IMMOBILIER',
+      'GOOGLE PAY BLUE HERON',
+      'PINEAPPLE SERVICES',
+      'GYMBOREE',
+      'THE HAIRLINE STUDIO',
+      'HAMBURGER HOCHBAHN',
+      'AMAZONAS CARGO',
+    ])
+      expect([text, cat(text)]).toEqual([text, undefined]);
+    expect(categorize('TRANSFER FERNANDO LOPEZ', 'out', []).transfer).toBe(true);
+    for (const [text, id] of [
+      ["NANDO'S SOHO", 'eating-out'],
+      ['NANDOS SOHO', 'eating-out'],
+      ["WENDY'S 0123", 'eating-out'],
+      ['MCDONALDS 1234', 'eating-out'],
+      ['BURGER KING', 'eating-out'],
+      ['THE GRILL', 'eating-out'],
+      ['ROSE KITCHEN', 'eating-out'],
+      ['STRANDHOTEL MERIDIAN', 'travel'],
+      ['EMIRATES DXB', 'travel'],
+      ['BRITISH AIRWAYS', 'travel'],
+      ['TURKISH AIRLINES', 'travel'],
+      ['GOOGLE PAYMENT YOUTUBE', 'subscriptions'],
+      ['GOOGLE *STORAGE', 'subscriptions'],
+      ['PLAYSTATION SERVICES', 'fun'],
+      ['STATION SERVICE A6', 'fuel'],
+      ["GOLD'S GYM", 'health'],
+      ['AMAZON.DE', 'shopping'],
+    ] as const)
+      expect([text, cat(text)]).toEqual([text, id]);
+  });
   it('makes rule keys from the first two words', () =>
     expect(ruleKey('POS PURCHASE UBER *EATS AMSTERDAM NL')).toBe('UBER EATS'));
+  it('makes no key of a single letter or of a masked number', () => {
+    expect(ruleKey('POS PURCHASE O2')).toBe('');
+    expect(ruleKey('XXXX XXXX')).toBe('');
+
+    expect(ruleKey('CARD 4111 XXXX XXXX 1234')).toBe('');
+    expect(ruleKey('EE')).toBe('EE');
+    expect(ruleKey('BP 0123')).toBe('BP');
+  });
+  it('matches a rule on whole words, and anywhere where a script writes none', () => {
+    expect(ruleMatches('EE LIMITED', 'EE')).toBe(true);
+    expect(ruleMatches('COFFEE', 'EE')).toBe(false);
+    expect(ruleMatches('THE BLUE DOOR BAKERY', 'BLUE DOOR')).toBe(true);
+    expect(ruleMatches('BLUE DOORS', 'BLUE DOOR')).toBe(false);
+    expect(ruleMatches('BLUE', '')).toBe(false);
+    expect(ruleMatches('東京セブンイレブン', 'セブンイレブン')).toBe(true);
+    expect(ruleMatches('مطعم البحر', 'البحر')).toBe(true);
+    const short: Rule[] = [{ id: 'a', match: 'O', categoryId: 'bills', createdAt: 1 }];
+    expect(categorize('TESCO STORES', 'out', short).categoryId).toBe('groceries');
+  });
 });

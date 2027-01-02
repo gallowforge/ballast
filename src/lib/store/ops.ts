@@ -21,7 +21,7 @@ import type {
 } from '../model';
 import { salaryDue } from '../calc/cycle';
 import { duePosts } from '../calc/recurring';
-import { ruleKey } from '../import/categorize';
+import { ruleKey, ruleMatches } from '../import/categorize';
 import { merchantKey } from '../import/clean';
 import type { ReviewRow } from '../import/importer';
 
@@ -240,7 +240,7 @@ export function learnRule(
   if (!match) return { op: (d) => d, others: 0, fresh: false };
   const fresh = !data.rules.some((r) => r.match === match && r.categoryId === categoryId);
   const hits = (t: Txn) =>
-    t.kind !== 'transfer' && !t.categoryId && merchantKey(t.payee).includes(match);
+    t.kind !== 'transfer' && !t.categoryId && ruleMatches(merchantKey(t.payee), match);
   const others = data.txns.filter(hits).length;
   const op: Op = (d) => {
     const rule: Rule = { id: uid('rule'), match, categoryId, payee, createdAt: Date.now() };

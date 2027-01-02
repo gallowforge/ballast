@@ -15,6 +15,9 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Quick add took words apart.** `6 fries` was dated last Friday, `40 dinner in town` and `12 income tax` were money in, `15 try the new place` was in Turkish lira. Only real day names count, at either end; "income" counts at either end and "in" no longer does; a currency is read right after the amount.
 - **Editing the name or category of a transaction in a foreign currency revalued it** at today's exchange rate, and a transfer's received amount with it. Only a changed amount or account does that now.
 - **The offer to remember a category counted the transaction just corrected**, so it said "1 more" when there was none. It now counts the others, and asks about future imports when there are none. README, About and Settings say that a rule is offered, not made on its own.
+- **A rule learned from a very short or masked name matched almost everything.** "O2" became the rule `O`. Rules now match whole words (anywhere in scripts written without spaces), and a single letter or a masked card number makes no rule.
+- **Merchants were found inside other words.** A transfer to Fernando was Eating out, anything in the United Arab Emirates was Travel, every shop paid through Google Pay a subscription. The names now stand on their own.
+- **Card numbers printed in groups** (`4111 XXXX XXXX 1234`) and terminal codes (`TERMINAL 00123`) stayed in the payee.
 
 ## 1.3.1 (2026-12-24)
 

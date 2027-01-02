@@ -390,6 +390,20 @@ describe('learning from a correction', () => {
     expect(removeRule(d.rules[0]!.id)(d).rules).toHaveLength(0);
     expect(learnRule(d, '1234', 'other').others).toBe(0);
   });
+  it('sorts only the same merchant, not every name that holds its letters', () => {
+    const d = {
+      ...base(),
+      txns: [
+        txn({ id: 'a', date: '2026-11-01', amount: 1, payee: 'EE' }),
+        txn({ id: 'b', date: '2026-11-03', amount: 2, payee: 'Harbour Coffee' }),
+        txn({ id: 'c', date: '2026-11-03', amount: 2, payee: 'O2' }),
+      ],
+    };
+    const { op, others } = learnRule(d, 'EE', 'bills');
+    expect(others).toBe(1);
+    expect(op(d).txns.map((t) => t.categoryId)).toEqual(['bills', undefined, undefined]);
+    expect(learnRule(d, 'O2', 'bills')).toMatchObject({ others: 0, fresh: false });
+  });
   it('counts what is left to sort, and knows what it has learned', () => {
     let d = {
       ...base(),

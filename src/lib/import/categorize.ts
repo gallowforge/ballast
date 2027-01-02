@@ -36,7 +36,7 @@ export const KNOWN: Known[] = [
   // Coffee.
   { re: /\bSTARBUCKS\b/, payee: 'Starbucks', categoryId: 'coffee' },
   { re: /\bCOSTA COFFEE\b/, payee: 'Costa Coffee', categoryId: 'coffee' },
-  { re: /\bPRET( A MANGER)?\b/, payee: 'Pret A Manger', categoryId: 'coffee' },
+  { re: /\bPRET A MANGER\b/, payee: 'Pret A Manger', categoryId: 'coffee' },
   { re: /\bDUNKIN\b/, payee: 'Dunkin', categoryId: 'coffee' },
   { re: /\bTIM HORTONS?\b/, payee: 'Tim Hortons', categoryId: 'coffee' },
   { re: /\bBLUE BOTTLE\b/, payee: 'Blue Bottle Coffee', categoryId: 'coffee' },
@@ -81,7 +81,7 @@ export const KNOWN: Known[] = [
   { re: /\bCIRCLE K\b/, payee: 'Circle K', categoryId: 'fuel' },
   { re: /\bADNOC\b/, payee: 'ADNOC', categoryId: 'fuel' },
   {
-    re: /\bFUEL|PETROL|GAS STATION|TANKSTELLE|GASOLINERA|STATION SERVICE|CARBURANT|BENZINA|BENZIN\b/,
+    re: /\bFUEL|PETROL|GAS STATION|TANKSTELLE|GASOLINERA|\bSTATION SERVICE|CARBURANT|BENZINA|BENZIN\b/,
     categoryId: 'fuel',
   },
   // Getting around.
@@ -117,8 +117,9 @@ export const KNOWN: Known[] = [
   },
   { re: /\bAUDIBLE\b/, payee: 'Audible', categoryId: 'subscriptions' },
   { re: /\bYOUTUBE\b/, payee: 'YouTube', categoryId: 'subscriptions' },
-  { re: /\bAPPLE\.?COM|ITUNES|APPLE SERVICES\b/, payee: 'Apple', categoryId: 'subscriptions' },
-  { re: /\bGOOGLE\b/, payee: 'Google', categoryId: 'subscriptions' },
+  { re: /\bAPPLE\.?COM|ITUNES|\bAPPLE SERVICES\b/, payee: 'Apple', categoryId: 'subscriptions' },
+  // Google Pay only carries the payment: the shop behind it says what it was for.
+  { re: /\bGOOGLE\b(?! ?PAY\b)/, payee: 'Google', categoryId: 'subscriptions' },
   { re: /\b(MICROSOFT|MSFT)\b/, payee: 'Microsoft', categoryId: 'subscriptions' },
   { re: /\bADOBE\b/, payee: 'Adobe', categoryId: 'subscriptions' },
   { re: /\bDROPBOX\b/, payee: 'Dropbox', categoryId: 'subscriptions' },
@@ -135,7 +136,7 @@ export const KNOWN: Known[] = [
   },
   { re: /\bTICKETMASTER|EVENTBRITE\b/, categoryId: 'fun' },
   // Shopping.
-  { re: /\bAMAZON|AMZN\b/, payee: 'Amazon', categoryId: 'shopping' },
+  { re: /\bAMAZON(?!AS|IA)|\bAMZN/, payee: 'Amazon', categoryId: 'shopping' },
   { re: /\bEBAY\b/, payee: 'eBay', categoryId: 'shopping' },
   { re: /\bETSY\b/, payee: 'Etsy', categoryId: 'shopping' },
   { re: /\bALIEXPRESS\b/, payee: 'AliExpress', categoryId: 'shopping' },
@@ -155,10 +156,10 @@ export const KNOWN: Known[] = [
     re: /\b(PHARMAC|FARMAC|APOTHEKE|APOTEK|ECZANE|CLINIC|HOSPITAL|DENTAL|MEDICAL|DOCTOR)|\b(BOOTS|CVS|WALGREENS)\b/,
     categoryId: 'health',
   },
-  { re: /\bGYM|FITNESS|OXYGEN|GOLD'?S\b/, categoryId: 'health' },
+  { re: /\bGYMS?\b|FITNESS|\bOXYGEN\b|\bGOLD'?S\b/, categoryId: 'health' },
   // Travel.
   {
-    re: /\bAIRWAYS|AIRLINES?|RYANAIR|EASYJET|LUFTHANSA|EMIRATES|QATAR AIR|FLYDUBAI|BOOKING\.COM|AIRBNB|HOTEL|HOSTEL|EXPEDIA|TRAINLINE|AMTRAK\b/,
+    re: /\bAIRWAYS|\bAIRLINES?\b|RYANAIR|EASYJET|LUFTHANSA|(?<!ARAB )\bEMIRATES\b|QATAR AIR|FLYDUBAI|BOOKING\.COM|AIRBNB|HOTELS?\b|HOSTELS?\b|EXPEDIA|TRAINLINE|AMTRAK\b/,
     categoryId: 'travel',
   },
   // Learning.
@@ -170,7 +171,7 @@ export const KNOWN: Known[] = [
   { re: /\b(FOOD DELIVERY|MEAL DELIVERY|TAKEAWAY|TAKEOUT)\b/, categoryId: 'delivery' },
   // Eating out.
   {
-    re: /\bMCDONALD|KFC|BURGER|PIZZA|SUBWAY|SHAWARMA|RESTAURANT|GRILL|KITCHEN|BISTRO|BRASSERIE|TRATTORIA|SUSHI|SHAKE SHACK|FIVE GUYS|NANDO|WAGAMAMA|CHIPOTLE|DOMINO|TACO BELL|WENDY|PANERA|P\.?F\.? CHANG|CHEESECAKE|APPLEBEE|TGI\b/,
+    re: /\b(?:MCDONALD|NANDO|WENDY|DOMINO)['’]?S\b|\bBURGER(?:S|KING)?\b|\b(?:GRILL|KITCHEN)S?\b|KFC|PIZZA|SUBWAY|SHAWARMA|RESTAURANT|BISTRO|BRASSERIE|TRATTORIA|SUSHI|SHAKE SHACK|FIVE GUYS|WAGAMAMA|CHIPOTLE|TACO BELL|\bPANERA\b|P\.?F\.? CHANG|CHEESECAKE|APPLEBEE|\bTGI\b/,
     categoryId: 'eating-out',
   },
   // Money out with a direction of its own: car hire (so it is never taken for rent), cash, fees,
@@ -239,7 +240,7 @@ export function categorize(raw: string, dir: 'out' | 'in', rules: readonly Rule[
   const transfer = TRANSFER_HINT.test(upper);
   const mine = [...rules]
     .sort((a, b) => b.match.length - a.match.length)
-    .find((r) => r.match && key.includes(r.match));
+    .find((r) => ruleMatches(key, r.match));
   if (mine)
     return { payee: mine.payee || clean, categoryId: mine.categoryId, transfer, ruleId: mine.id };
   // Rules made for this direction (salary, refunds, cash) win over merchant names; home costs
@@ -260,5 +261,17 @@ export function categorize(raw: string, dir: 'out' | 'in', rules: readonly Rule[
 export function ruleKey(raw: string): string {
   const key = merchantKey(raw);
   // Keep the first two words: "UBER EATS AMSTERDAM" and "UBER EATS PENDING" share "UBER EATS".
-  return key.split(' ').slice(0, 2).join(' ');
+  const match = key.split(' ').slice(0, 2).join(' ');
+  // One letter ("O2" without its digit) or a masked card number names no merchant.
+  return match.length < 2 || /\bX{3,}\b/.test(match) ? '' : match;
+}
+
+// Scripts written without spaces, where a name has no word around it to stop at.
+const UNSPACED =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+/** Whether a merchant key holds a rule's words: "EE" is in "EE LIMITED", and not in "COFFEE". */
+export function ruleMatches(key: string, match: string): boolean {
+  if (!match) return false;
+  return UNSPACED.test(match) ? key.includes(match) : ` ${key} `.includes(` ${match} `);
 }

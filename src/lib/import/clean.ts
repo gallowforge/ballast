@@ -62,8 +62,11 @@ const LEADING = [
 ];
 const NOISE = [
   new RegExp(`\\b(?:${CODES})\\s*[\\d.,]+`, 'g'), // an amount quoted in another currency
+  // Card numbers in printed groups, masked or not (4111 XXXX XXXX 1234; 3782 822463 10005).
+  /(?<![\p{L}\d])[\dX*•]{4}([ -])(?:[\dX*•]{4}\1[\dX*•]{4}\1[\dX*•]{4}|[\dX*•]{6}\1[\dX*•]{5})(?![\p{L}\d])/gu,
   /\b\d{4,}[X*•]{2,}\d{2,6}\b/g, // masked card numbers
-  /\b[X*•]{4,}\d{2,6}\b/g,
+  /(?:\bNO\.? ?)?(?<![A-Z\d])[X*•]{4,}\d{2,6}\b/g,
+  /\bTERMINAL(?: NO\.?| ID)?[ :#]*\d{3,}\b/g,
   /\b\d{2}[/.-]\d{2}(?:[/.-]\d{2,4})?\b/g, // dates
   /\b\d{1,2}:\d{2}(?::\d{2})?\s*(?:AM|PM)?\b/g, // times
   /\b(?:REF|REFERENCE|AUTH|AUTH CODE|APPR|SEQ|TERM|TID|MID|RRN)\b[\s.:#-]*[A-Z0-9-]+/g,
