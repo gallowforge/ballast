@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { demo, hydrated } from './helpers';
+import { demo, hydrated, open } from './helpers';
 
 const PAGES = [
   '',
@@ -20,9 +20,8 @@ for (const path of PAGES) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    const res = await page.goto(path);
+    const res = await open(page, path);
     expect(res?.status()).toBe(200);
-    await hydrated(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -50,12 +49,12 @@ test('moving between pages leaves no screen half-built', async ({ page }) => {
 });
 
 test('the landing page reads as one sentence under the road', async ({ page }) => {
-  await page.goto('');
+  await open(page, '');
   await expect(page.getByText(/savings last until \w+ \d{4},\s+\d+ salaries of/)).toBeVisible();
 });
 
 test('unknown pages get the 404 page', async ({ page }) => {
-  const res = await page.goto('nope/');
+  const res = await open(page, 'nope/');
   expect(res?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Nothing here' })).toBeVisible();
 });
@@ -77,7 +76,7 @@ test('the service worker precaches every page', async ({ request }) => {
 });
 
 test('every page forbids connections to other sites', async ({ page }) => {
-  await page.goto('home/');
+  await open(page, 'home/');
   const csp = await page
     .locator('meta[http-equiv="Content-Security-Policy"]')
     .getAttribute('content');

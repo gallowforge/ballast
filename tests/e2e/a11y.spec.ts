@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { demo, hydrated } from './helpers';
+import { demo, open } from './helpers';
 
 /** Every WCAG 2.1 A and AA rule axe knows, and any failure of any weight fails the test. */
 async function audit(page: Page) {
@@ -38,8 +38,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test.use({ colorScheme: scheme });
     for (const path of SITE)
       test(`/${path} passes every WCAG 2.1 A and AA check`, async ({ page }) => {
-        await page.goto(path);
-        await hydrated(page);
+        await open(page, path);
         await audit(page);
       });
     for (const path of APP)
@@ -50,8 +49,7 @@ for (const scheme of ['light', 'dark'] as const) {
     test('the first-run screen and the add sheet pass every WCAG 2.1 A and AA check', async ({
       page,
     }) => {
-      await page.goto('home/');
-      await hydrated(page);
+      await open(page, 'home/');
       await audit(page);
       // Before setup there is no add button on screen; the shortcut still opens the sheet.
       await expect(async () => {

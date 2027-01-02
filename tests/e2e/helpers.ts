@@ -15,8 +15,9 @@ export async function open(page: Page, path: string) {
     started.add(page);
     await page.clock.install({ time: NOW });
   }
-  await page.goto(path);
+  const response = await page.goto(path);
   await hydrated(page);
+  return response;
 }
 
 /** Loads the made-up demo data and lands on Home. */

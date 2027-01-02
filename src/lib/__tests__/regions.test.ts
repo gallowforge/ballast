@@ -702,7 +702,8 @@ describe('the first day of the week', () => {
         if (d) Object.defineProperty(proto, k, d);
         else delete (proto as unknown as Record<string, unknown>)[k];
     }
-    expect(typeof (proto as { getWeekInfo?: unknown }).getWeekInfo).toBe('function');
+    // As it was: older engines have only one of the two.
+    for (const [k, d] of had) expect(Object.getOwnPropertyDescriptor(proto, k)).toEqual(d);
   });
 
   it('is Monday when nothing says otherwise, and takes the first language that says', () => {
