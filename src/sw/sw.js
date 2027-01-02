@@ -1,5 +1,5 @@
 /* Ballast service worker. Every built file is precached on install, so the whole app works
-   offline from the first visit. Pages and assets are served from the cache first; a new deploy
+   offline once it has been opened. Pages and assets are served from the cache first; a new deploy
    installs in the background and takes over when the page asks (the "Update ready" prompt). */
 const VERSION = '__VERSION__';
 const PRECACHE = [/* __PRECACHE__ */];

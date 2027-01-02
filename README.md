@@ -50,8 +50,8 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 
 ## Yours alone, wherever you are
 
-- **Nothing to connect to.** Every page carries a Content Security Policy with `connect-src 'self'`, so the browser blocks any connection to another site. There is no exchange-rate service either: rates are what you enter.
-- **Offline from the first visit.** A service worker caches every built file on the first load, including the PDF reader, so even statement import works with no connection.
+- **Nothing to connect to.** Every page carries a Content Security Policy with `connect-src 'self'`, so the browser refuses any connection a page tries to open to another site. Only a link you follow, like the one to this repository, leaves it. There is no exchange-rate service either: rates are what you enter.
+- **Offline once you have opened it.** The first time you open the app, a service worker caches every built file, including the PDF reader, so even statement import works with no connection.
 - **Export, restore, delete.** A full backup as one JSON file, transactions as CSV, restore by replacing or merging, and one button that deletes everything from the device.
 - **Your notation.** Amounts are shown and read the way your browser's language writes them, the week starts on your first day, and a name typed in Arabic or Hebrew keeps its direction.
 
@@ -134,7 +134,7 @@ flowchart LR
 <summary><b>Privacy, by construction</b></summary>
 <br>
 
-Ballast is static HTML and JavaScript with no backend. Your data lives in this site's IndexedDB storage in your browser, and Ballast asks the browser to keep it even when space runs low. If the page closes while a save is still in flight, or the database does not take it, a copy is kept in local storage and moved into the database on the next visit. If neither takes a change, Ballast says so and offers a backup. The Content Security Policy allows connections only to the site itself, and there are no cookies, analytics, third-party fonts or scripts. Statement files are read in the tab and not kept; a statement password is used once and never stored. Settings exports, restores and deletes everything.
+Ballast is static HTML and JavaScript with no backend. Your data lives in this site's IndexedDB storage in your browser, and Ballast asks the browser to keep it even when space runs low. If the page closes while a save is still in flight, or the database does not take it, a copy is kept in local storage and moved into the database on the next visit. If neither takes a change, Ballast says so and offers a backup. The Content Security Policy lets a page load from and connect to the site itself only. It does not cover links you follow, and it allows inline scripts, which the build writes into its pages. There are no cookies, analytics, third-party fonts or scripts. Statement files are read in the tab and not kept; a statement password is used once and never stored. Settings exports, restores and deletes everything.
 
 </details>
 

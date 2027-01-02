@@ -3,7 +3,7 @@
 //    them in parallel instead of discovering them one import at a time.
 // 2. Writes dist/sw.js: the service worker template from src/sw/sw.js with the full list of built
 //    files to precache and a version derived from their contents, so a new deploy is picked up
-//    exactly when something changed and every page works offline from the first visit.
+//    exactly when something changed and every page works offline once the app has been opened.
 import { createHash } from 'node:crypto';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, relative, sep } from 'node:path';

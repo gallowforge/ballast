@@ -23,9 +23,10 @@ import { SITE } from '@/lib/site';
   <p>
     Nothing. The site is static files. There are no cookies, no analytics, no fonts or scripts from
     other sites, and no exchange-rate service. Every page carries a Content Security Policy with{' '}
-    <code>connect-src 'self'</code>, which tells the browser to block any connection to another
-    site. Bank statements are read in your browser tab; the file is never uploaded and not kept
-    after import. A statement password is used once and never saved.
+    <code>connect-src 'self'</code>, which tells the browser to refuse any connection a page tries
+    to open to another site. A link you follow, like the one to the source code, leaves as usual.
+    Bank statements are read in your browser tab; the file is never uploaded and not kept after
+    import. A statement password is used once and never saved.
   </p>
 
   <h2>Your control</h2>

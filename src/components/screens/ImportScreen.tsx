@@ -393,8 +393,8 @@ export default function ImportScreen() {
             <p class="caps text-gold-ink">Read here, never uploaded</p>
             <ul class="text-muted mt-3 grid gap-3 text-[0.95rem]">
               <li>
-                The file is read in this tab. Ballast has no server, and its security policy blocks
-                every connection to one.
+                The file is read in this tab. Ballast has no server, and its security policy lets a
+                page connect to no other site.
               </li>
               <li>
                 Every row is checked against the statement's running balance, and a line that cannot

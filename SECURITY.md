@@ -2,7 +2,7 @@
 
 ## What Ballast holds, and where
 
-Ballast is a static site. It has no server, no account and no database of its own: everything you enter stays in your browser's storage on your device. Every page carries a Content Security Policy with `connect-src 'self'`, so the browser itself refuses a connection to any other site. A statement file is read in the tab and not kept, and a statement's password is used once and never stored.
+Ballast is a static site. It has no server, no account and no database of its own: everything you enter stays in your browser's storage on your device. Every page carries a Content Security Policy with `connect-src 'self'`, so the browser itself refuses a connection a page tries to open to any other site. The policy does not cover links you follow, and it allows inline scripts and styles, which the build writes into its pages. A statement file is read in the tab and not kept, and a statement's password is used once and never stored.
 
 What would count as a security problem:
 
