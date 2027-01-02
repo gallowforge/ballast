@@ -1,6 +1,6 @@
 import { addDays, diffDays, formatShort, type Cycle } from '@/lib/dates';
 import { formatMoney } from '@/lib/money/money';
-import type { DayPoint } from '@/lib/calc/cycle';
+import { PACE_DAYS, type DayPoint } from '@/lib/calc/cycle';
 import { useWidth } from '../ui/hooks';
 import { linear } from './scale';
 
@@ -82,7 +82,9 @@ export function BurnDown({
             y1={y(last.value)}
             x2={x(endI)}
             y2={y(projectedEnd)}
-            style={{ stroke: projectedEnd < 0 ? 'var(--bad)' : 'var(--fg)' }}
+            style={{
+              stroke: projectedEnd < 0 && actual.length >= PACE_DAYS ? 'var(--bad)' : 'var(--fg)',
+            }}
             stroke-opacity="0.7"
             stroke-width="2"
             stroke-dasharray="1 5"

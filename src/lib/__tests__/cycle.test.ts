@@ -140,9 +140,18 @@ describe('this month', () => {
         txn({ date: '2026-11-02', amount: 60_000 }),
       ],
     };
-    const s = cycleSummary(heavy, '2026-11-04');
+    // 1,600.00 in eight days is 200.00 a day, and 400.00 is left.
+    const s = cycleSummary(heavy, '2026-11-08');
     expect(s.projectedEnd).toBeLessThan(0);
-    expect(s.runsOutOn).toBe('2026-11-05');
+    expect(s.runsOutOn).toBe('2026-11-10');
+  });
+
+  it('names no day to run out on before a week of the month has passed', () => {
+    const shopping = { ...base, txns: [txn({ date: '2026-11-01', amount: 60_000 })] };
+    for (const day of ['2026-11-02', '2026-11-06'])
+      expect(cycleSummary(shopping, day)).toMatchObject({ runsOutOn: null });
+    expect(cycleSummary(shopping, '2026-11-02').projectedEnd).toBeLessThan(0);
+    expect(cycleSummary(shopping, '2026-11-07').runsOutOn).toBe('2026-11-23');
   });
 
   it('uses budgets as the allowance when there is no salary', () => {

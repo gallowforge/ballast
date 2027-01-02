@@ -4,6 +4,10 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 
 ## Unreleased
 
+### Changed
+
+- **No day to run out on in the first week of a month.** One day's shopping spread over the whole month made Home open on an alarm. The day is named once a week has passed.
+
 ### Fixed
 
 - **Amounts in a field, where the comma is the decimal mark.** A saved amount was put back into its field with a dot, so in a three-decimal currency opening and saving an entry could multiply it by a thousand. A field now shows an amount the way it is typed.
@@ -23,6 +27,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **The largest salary that reaches your date could run out long before it.** The check added up everything until the date, so a large sum arriving late paid for salaries before it, and the verdict said "reaches". Every payday and every cost is now checked on the way, and a cost that cannot be met ends the road.
 - **A first month that began halfway counted as a full one** in the average month, so twelve days of spending could pass for a month of it. It now counts only when your entries begin in its first week.
 - **Home said "Your savings keep up with you" with no savings account**, as soon as more came in than went out, which is what importing the sample statement looks like. It now asks for your savings instead.
+- **A recurring bill brought in by a statement counted as everyday spending**, and as still to come, until Ballast had posted it itself. The same account and amount within three days of the due date is now the bill.
 
 ## 1.3.1 (2026-12-24)
 

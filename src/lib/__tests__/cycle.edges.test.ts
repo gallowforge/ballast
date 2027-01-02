@@ -185,6 +185,49 @@ describe('this month, at the edges', () => {
     });
   });
 
+  describe('a bill brought in by a statement', () => {
+    const gym = rec({ id: 'gym', amount: 31_000, startOn: '2026-01-03' });
+    const on = (date: string, p: Partial<Txn> = {}) => txn({ date, amount: 31_000, ...p });
+    const see = (today: string, ...more: Txn[]) => {
+      const { pace, billsAhead, spent } = cycleSummary(
+        { ...withTxns(...more), recurring: [gym] },
+        today,
+      );
+      return { pace, billsAhead, spent };
+    };
+
+    it('is as fixed as one Ballast posted itself', () => {
+      const posted = see('2026-11-10', on('2026-11-03', { recurringId: 'gym' }));
+      expect(posted).toEqual({ pace: 50_000 - 58_000, billsAhead: 0, spent: 81_000 });
+      expect(see('2026-11-10', on('2026-11-03'))).toEqual(posted);
+      expect(see('2026-11-10', on('2026-11-06'))).toEqual(posted);
+    });
+    it('is no longer to come when it was taken early', () => {
+      expect(see('2026-11-02', on('2026-11-01')).billsAhead).toBe(0);
+      expect(see('2026-11-02').billsAhead).toBe(31_000);
+    });
+    it('has the amount of the bill, its account and a day within three of it', () => {
+      const everyday = { pace: 81_000 - 68_333, billsAhead: 0, spent: 81_000 };
+      expect(see('2026-11-10', on('2026-11-07'))).toEqual(everyday);
+      expect(see('2026-11-10', on('2026-11-03', { amount: 30_999 })).pace).toBe(80_999 - 68_333);
+      const elsewhere = { ...gym, accountId: 'other' };
+      const d = { ...withTxns(on('2026-11-03')), recurring: [elsewhere] };
+      expect(cycleSummary(d, '2026-11-10').pace).toBe(everyday.pace);
+    });
+    it('is met once, and not again when Ballast posted it', () => {
+      const twice = see('2026-11-10', on('2026-11-03'), on('2026-11-04'));
+      expect(twice.pace).toBe(81_000 - 58_000);
+      const both = see('2026-11-10', on('2026-11-03', { recurringId: 'gym' }), on('2026-11-04'));
+      expect(both.pace).toBe(81_000 - 58_000);
+    });
+    it('goes to the nearest due date of several', () => {
+      const weekly = rec({ id: 'w', amount: 31_000, unit: 'week', startOn: '2026-11-03' });
+      const d = { ...withTxns(on('2026-11-09')), recurring: [weekly] };
+      // Due on the 3rd, 10th, 17th and 24th: the one on the 10th is paid, and two are to come.
+      expect(cycleSummary(d, '2026-11-09').billsAhead).toBe(62_000);
+    });
+  });
+
   describe('the everyday pace', () => {
     const pace = (...more: Txn[]) => cycleSummary(withTxns(...more), '2026-11-10').pace;
 
@@ -223,8 +266,8 @@ describe('this month, at the edges', () => {
         ],
         recurring: [rec({ amount: 10_000, startOn: '2026-01-20' })],
       };
-      // 400.00 left, 100.00 of it spoken for, at 400.00 a day: gone before today is out.
-      expect(cycleSummary(d, '2026-11-04').runsOutOn).toBe('2026-11-04');
+      // 400.00 left, 100.00 of it spoken for, at 200.00 a day: enough for one day more.
+      expect(cycleSummary(d, '2026-11-08').runsOutOn).toBe('2026-11-09');
     });
     it('is not named when the pace ends the month on exactly nothing', () => {
       const d = { ...base, salary: { ...salary, amount: 150_000 }, txns: base.txns.slice(0, 2) };
