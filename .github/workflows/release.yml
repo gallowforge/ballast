@@ -1,6 +1,7 @@
 # A version tag (v1.3.0) builds the site exactly as it is published, attaches it to a GitHub
 # release as an archive with SHA-256 checksums and a build attestation, and takes the release
-# notes from that version's section of CHANGELOG.md.
+# notes from that version's section of CHANGELOG.md. This job may publish, so the actions it uses
+# are named by commit.
 name: Release
 
 on:
@@ -22,8 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -78,7 +79,7 @@ jobs:
           \`gh attestation verify $name.tar.gz --repo ${{ github.repository }}\`.
           EOF
 
-      - uses: actions/attest-build-provenance@v4
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             ballast-*-site.tar.gz

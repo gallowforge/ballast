@@ -1,4 +1,5 @@
-# Every push to main builds the site and deploys it to GitHub Pages.
+# Every push to main checks, builds and deploys the site to GitHub Pages. Nothing is uploaded that
+# the checks refuse. These jobs may publish, so the actions they use are named by commit.
 name: Deploy to GitHub Pages
 
 on:
@@ -22,23 +23,26 @@ jobs:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         id: pages
         with:
           enablement: true
       - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
       # GitHub Pages hosts the files; the published address is gallowforge.dev, which serves them
       # under the same path. A fork names its own Pages address.
-      - run: npm run build
+      - run: npm run build && npm run budget
         env:
           SITE_URL: ${{ github.repository_owner == 'gallowforge' && 'https://gallowforge.dev' || steps.pages.outputs.origin }}
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
@@ -49,5 +53,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v5
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
