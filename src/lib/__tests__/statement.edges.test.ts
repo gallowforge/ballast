@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mapping, Role } from '../import/detect';
-import { isSound, parseStatement } from '../import/statement';
+import { isSound, namesBalance, parseStatement } from '../import/statement';
 import { phrases } from '../import/words';
 
 const HEAD: Record<Role, string> = {
@@ -100,6 +100,18 @@ describe('columns, at the edges', () => {
 });
 
 describe('the decimal mark of a statement', () => {
+  it('is the comma beside a unit that ends in a dot', () => {
+    const s = read(
+      DAB,
+      [
+        ['01/11/2026', 'Husleje', '-1.000,00 kr.', '2.000,00 kr.'],
+        ['02/11/2026', 'Kaffe', '-49,90 kr.', '1.950,10 kr.'],
+      ],
+      { exp: 2 },
+    );
+    expect(amounts(s)).toEqual([-100_000, -4_990]);
+    expect(s.reconciliation).toMatchObject({ mismatched: [], closing: 195_010 });
+  });
   it('takes a lone dot before three digits as grouping unless the currency has three decimals', () => {
     const rows = [
       ['02/11/2026', 'A', '1.234'],
@@ -132,7 +144,61 @@ describe('the decimal mark of a statement', () => {
   });
 });
 
+describe('words that name a balance', () => {
+  it('count wherever they stand in the description, in any case and with the accents left out', () => {
+    for (const text of [
+      'Opening balance',
+      'Your CLOSING BALANCE today',
+      'Ancien solde',
+      'Solde precedent',
+      'B/F',
+      'Balance b/fwd',
+      'Page 2 C/F',
+    ]) {
+      expect(namesBalance(text), text).toBe(true);
+    }
+  });
+  it('do not count as a part of a longer word', () => {
+    for (const text of ['Reopening balance', 'Opening balances', 'Club/for members', 'BF Goods']) {
+      expect(namesBalance(text), text).toBe(false);
+    }
+  });
+  it('count only as the whole text when they are everyday words', () => {
+    expect(namesBalance(' Report ')).toBe(true);
+    expect(namesBalance('Übertrag')).toBe(true);
+    expect(namesBalance('Report card shop')).toBe(false);
+    expect(namesBalance('Credit report')).toBe(false);
+  });
+});
+
 describe('lines that are not transactions', () => {
+  it('takes a balance carried over from an earlier sheet for no transaction and no gap', () => {
+    const s = read(DDCB, [
+      ['02/11/2026', 'Übertrag', '', '', '99.000'],
+      ['03/11/2026', 'B', '2.000', '', '97.000'],
+    ]);
+    expect(amounts(s)).toEqual([-2000]);
+    expect(s.skipped).toEqual([]);
+    expect(s.reconciliation).toMatchObject({ opening: 99_000, checked: 1, matched: 1 });
+  });
+  it('reads the everyday word as plain text when the line states no balance', () => {
+    const s = read(DDCB, [
+      ['02/11/2026', 'Credit agency', '1.000', '', '99.000'],
+      ['', 'Report', '', '', ''],
+      ['03/11/2026', 'Report', '', '', ''],
+    ]);
+    expect(s.rows.map((r) => r.description)).toEqual(['Credit agency Report']);
+    expect(s.skipped).toEqual([{ line: 4, reason: 'No amount' }]);
+  });
+  it('keeps an undated line of zero out of the transaction above', () => {
+    const s = read(DDCB, [
+      ['02/11/2026', 'Coffee', '1.000', '', '99.000'],
+      ['', 'Waived fee', '0.000', '', ''],
+    ]);
+    expect(s.rows.map((r) => r.description)).toEqual(['Coffee']);
+    expect(s.skipped).toEqual([{ line: 3, reason: 'No date' }]);
+    expect(s.reconciliation.unread).toEqual([]);
+  });
   it('passes over blank lines without a word', () => {
     const s = read(DAB, [
       ['02/11/2026', 'A', '-1.000', ''],
@@ -328,6 +394,58 @@ describe('a debit or credit column beside the amount', () => {
 });
 
 describe('the running balance, at the edges', () => {
+  it('takes a balance carried over between pages for neither the opening nor the closing one', () => {
+    const top = ['01/11/2026', 'Opening balance', '', '100.000'];
+    const coffee = ['02/11/2026', 'Coffee', '10.000', '90.000'];
+    const rent = ['03/11/2026', 'Rent', '20.000', '70.000'];
+    for (const carried of ['Balance brought forward', 'Carried forward', 'Übertrag']) {
+      const s = read(DAB, [top, coffee, ['', carried, '', '90.000'], rent]);
+      expect(amounts(s), carried).toEqual([-10_000, -20_000]);
+      expect(s.reconciliation, carried).toMatchObject({
+        opening: 100_000,
+        closing: 70_000,
+        mismatched: [],
+        unread: [],
+      });
+      expect(isSound(s.reconciliation), carried).toBe(true);
+    }
+  });
+  it('finds the stated balances of a statement printed newest first', () => {
+    const s = read(DAB, [
+      ['30/11/2026', 'Closing balance', '', '70.000'],
+      ['03/11/2026', 'Rent', '20.000', '70.000'],
+      ['', 'Balance brought forward', '', '90.000'],
+      ['02/11/2026', 'Coffee', '10.000', '90.000'],
+      ['01/11/2026', 'Opening balance', '', '100.000'],
+    ]);
+    expect(amounts(s)).toEqual([-10_000, -20_000]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 70_000, mismatched: [] });
+  });
+  it('finds both balances in a summary above or below the transactions', () => {
+    const sums = [
+      ['', 'Opening balance', '', '100.000'],
+      ['', 'Closing balance', '', '70.000'],
+    ];
+    const rows = [
+      ['02/11/2026', 'Coffee', '10.000', '90.000'],
+      ['03/11/2026', 'Rent', '20.000', '70.000'],
+    ];
+    for (const table of [
+      [...sums, ...rows],
+      [...rows, ...sums],
+    ]) {
+      const s = read(DAB, table);
+      expect(amounts(s)).toEqual([-10_000, -20_000]);
+      expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 70_000 });
+    }
+  });
+  it('does not open on a balance carried over at the foot of the last page', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'Coffee', '-10.000', '90.000'],
+      ['', 'Übertrag', '', '90.000'],
+    ]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 90_000, mismatched: [] });
+  });
   it('works an amount out of the balance when the line has none', () => {
     const s = read(DDCB, [
       ['01/11/2026', 'Opening balance', '', '', '100.000'],
@@ -421,6 +539,24 @@ describe('the running balance, at the edges', () => {
       ['02/11/2026', 'A', '12.500'],
     ]);
     expect(amounts(balance)).toEqual([12_500]);
+    const beside = read(DA, [
+      ['01/11/2026', 'Opening balance', '100.000 DR'],
+      ['02/11/2026', 'A', '12.500'],
+      ['03/11/2026', 'Payment', '40.000 CR'],
+      ['30/11/2026', 'Closing balance', '72.500 DR'],
+    ]);
+    expect(amounts(beside)).toEqual([-12_500, 40_000]);
+    // Nor is one that stands above the heading row.
+    const above = parseStatement(
+      [
+        ['', 'Credit limit', '500.000 CR'],
+        ['Date', 'Description', 'Amount'],
+        ['02/11/2026', 'A', '12.500'],
+      ],
+      { header: 1, columns: DA, dateOrder: 'dmy', decimal: '.' },
+      { exp: 3 },
+    );
+    expect(amounts(above)).toEqual([12_500]);
     // A sign of its own still decides, whatever the other rows carry.
     const signed = read(DA, [
       ['02/11/2026', 'A', '-12.500'],
@@ -545,6 +681,34 @@ describe('whether everything was read', () => {
     ];
     for (const row of cases) {
       expect(sound(COFFEE, row)).toMatchObject({ unread: [4], sound: false });
+    }
+  });
+  it('is not when the line left out holds a short whole number beside its text', () => {
+    expect(sound(COFFEE, ['', 'Rent', '50', '', ''])).toMatchObject({ unread: [4], sound: false });
+  });
+  it('is not when one letter has slipped into the figure of a line left out', () => {
+    expect(sound(COFFEE, ['', 'Rent', '5O.000', '', ''])).toMatchObject({
+      unread: [4],
+      sound: false,
+    });
+  });
+  it('is not when an undated balance stands before the first transaction', () => {
+    expect(sound(['', 'Kontostand', '', '', '100.000'], COFFEE)).toMatchObject({
+      unread: [3],
+      sound: false,
+    });
+  });
+  it('is not when a balance that cannot be read follows a line without one', () => {
+    expect(
+      sound(COFFEE, ['03/11/2026', 'Tea', '2.000', '', ''], ['', '', '', '', '94.5.00']),
+    ).toMatchObject({ unread: [5], sound: false });
+  });
+  it('does not mind a page number, however it is written', () => {
+    for (const page of ['1/3', '1of3', '1 (of 3)', 'Page 2 of 12', '12']) {
+      expect(sound(COFFEE, ['', ' ', '', '', page]), page).toMatchObject({
+        unread: [],
+        sound: true,
+      });
     }
   });
   it('does not mind lines that hold neither', () => {

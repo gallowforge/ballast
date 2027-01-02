@@ -190,7 +190,7 @@ export function detectDateOrder(values: readonly string[]): DateOrder {
     if (Number(m[1]) > 12) dmy++;
     if (Number(m[2]) > 12) mdy++;
   }
-  if (plain.some((v) => /^\d{4}(?:[-/.年년]|\d{4}$)/.test(v))) return 'ymd';
+  if (plain.some((v) => /^\d{4}(?:[-/.年년]|\d{4}(?:$|\s))/.test(v))) return 'ymd';
   return mdy > dmy ? 'mdy' : 'dmy';
 }
 
@@ -201,9 +201,13 @@ export interface ParsedAmount {
   signed: boolean;
 }
 
-/** The digits and separators of an amount cell, with everything else taken out. */
+/**
+ * The digits and separators of an amount cell, with everything else taken out. The dot of an
+ * abbreviation ("49,90 kr.", "Rs. 500") is no separator.
+ */
 function bare(value: string): string {
   return asciiDigits(value.normalize('NFKC'))
+    .replace(/(?<=\p{L})[./]+/gu, '')
     .replace(/\u066B/g, ',')
     .replace(/\u066C/g, '.')
     .replace(/[^\d.,]/g, '');
@@ -236,6 +240,8 @@ export function detectDecimal(values: readonly string[], exp?: number): '.' | ',
 // never a word.
 const UNIT = /(?<!\p{L})\p{L}{1,4}(?!\p{L})[./]{0,2}/gu;
 const SYMBOL = /\p{Sc}/gu;
+// Letters with digits on both sides ("5O.00", "12x50") are a misread number, not a unit.
+const INSIDE = /\d\s*\p{L}+[./]{0,2}\s*\d/u;
 // Debit and credit marks after an amount: DR and CR, D and C, and the German S (Soll) and H
 // (Haben).
 const MARKER = /(?:\s+(DR|CR|D|C|S|H)|(?<=\d)(DR|CR))\.?$/i;
@@ -270,6 +276,7 @@ function shape(raw: string, decimal: '.' | ','): Shape | null {
     signed = true;
     s = s.slice(0, marker.index);
   }
+  if (INSIDE.test(s)) return null;
   s = s.replace(UNIT, '').replace(SYMBOL, '').trim();
   if (/^\(.*\)$/.test(s)) {
     neg = true;

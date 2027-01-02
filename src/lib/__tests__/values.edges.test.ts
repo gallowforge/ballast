@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountMark,
   detectDateOrder,
   detectDecimal,
   looksLikeAmount,
@@ -17,6 +18,9 @@ describe('month names', () => {
     expect(parseDate('8 ноября 2026')).toBe('2026-11-08');
     expect(parseDate('8 December 2026')).toBe('2026-12-08');
     expect(parseDate('Dec 8, 2026')).toBe('2026-12-08');
+    // French writes its short names with a dot, and no other language has this one.
+    expect(parseDate('8 janv. 2026')).toBe('2026-01-08');
+    expect(parseDate('8 janv 2026')).toBe('2026-01-08');
   });
 });
 
@@ -106,6 +110,10 @@ describe('statement dates, at the edges', () => {
 });
 
 describe('the order of a date column, at the edges', () => {
+  it('reads year-first from dates without separators, with or without a time', () => {
+    expect(detectDateOrder(['20261108'])).toBe('ymd');
+    expect(detectDateOrder(['20261108 14:32'])).toBe('ymd');
+  });
   it('goes by the larger number of proofs', () => {
     expect(detectDateOrder(['13/11/2026', '25/12/2026', '11/13/2026'])).toBe('dmy');
     expect(detectDateOrder(['11/13/2026', '12/25/2026', '13/11/2026'])).toBe('mdy');
@@ -129,6 +137,15 @@ describe('the order of a date column, at the edges', () => {
 });
 
 describe('the decimal mark of a column, at the edges', () => {
+  it('takes no dot of an abbreviation for a separator', () => {
+    expect(detectDecimal(['49,90 kr.'], 2)).toBe(',');
+    expect(detectDecimal(['1.234,56 kr.', '49,90 kr.'], 2)).toBe(',');
+    expect(detectDecimal(['12,50 Dr.'], 2)).toBe(',');
+    expect(detectDecimal(['Rs. 1,234.50'], 2)).toBe('.');
+    // Thousands in rupees, which have two decimals; one and a bit in a dinar, which has three.
+    expect(detectDecimal(['Rs. 1.234'], 2)).toBe(',');
+    expect(detectDecimal(['د.ك. 1.234'], 3)).toBe('.');
+  });
   it('reads the Arabic decimal and thousands marks', () => {
     expect(detectDecimal(['١٢٫٥٠'])).toBe(',');
     expect(detectDecimal(['١٬٢٣٤٬٥٦٧'])).toBe(',');
@@ -143,6 +160,17 @@ describe('the decimal mark of a column, at the edges', () => {
 });
 
 describe('statement amounts, at the edges', () => {
+  it('reads no number with letters in the middle of it', () => {
+    for (const v of ['5O.00', '1O0.00', '12x50', '1 2O 50'])
+      expect(parseAmount(v, 2), v).toBeNull();
+  });
+  it('still reads a unit or a mark on either side', () => {
+    const minor = (v: string) => parseAmount(v, 2)?.minor;
+    expect(minor('Rs. 500.50')).toBe(50_050);
+    expect(minor('49.90 kr.')).toBe(4_990);
+    expect(minor('USD 12.50 CR')).toBe(1_250);
+    expect(minor('12.50 USD DR')).toBe(-1_250);
+  });
   const read = (text: string, decimal?: '.' | ',') => parseAmount(text, 2, decimal);
 
   it('does not take the first letter of a currency code for a debit or credit mark', () => {
@@ -172,6 +200,22 @@ describe('statement amounts, at the edges', () => {
     expect(read('1,234,567.89', ',')).toBeNull();
     expect(read('1234.567.890')).toBeNull();
     expect(read('1.234.5678')).toBeNull();
+  });
+});
+
+describe('the debit or credit mark of an amount', () => {
+  it('is told apart in English and in German, with spaces around the cell or without', () => {
+    for (const text of ['12.50 DR', ' 12.50 DR ', '12.50Dr.', '12.50 D', '12,50 S']) {
+      expect(amountMark(text), text).toBe('D');
+    }
+    for (const text of ['12.50 CR', ' 12.50 CR ', '12.50Cr.', '12.50 C', '12,50 H']) {
+      expect(amountMark(text), text).toBe('C');
+    }
+  });
+  it('is absent from a plain amount and from one with a currency', () => {
+    for (const text of ['12.50', '-12.50', '12.50 USD', 'CAD 12.50', '']) {
+      expect(amountMark(text), text).toBeUndefined();
+    }
   });
 });
 

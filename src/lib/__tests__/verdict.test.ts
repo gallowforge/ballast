@@ -35,6 +35,16 @@ describe('what the review says about a statement', () => {
       '6 lines with an amount or a balance could not be read (lines 5, 6, 7, 8, 9…) and are not',
     );
   });
+  it('names five lines in full, with nothing to say that there are more', () => {
+    expect(verdict(rec({ unread: [5, 6, 7, 8, 9] }), 'USD').text).toContain(
+      '(lines 5, 6, 7, 8, 9) and are not',
+    );
+  });
+  it('speaks of a single row and a single sign in the singular', () => {
+    expect(verdict(rec({ checked: 1, matched: 1, unverified: [2], inferred: 1 }), 'USD').text).toBe(
+      'Nothing in the statement says whether line 2 is money in or out, so check it below. The 1 row that could be checked matches the running balance. 1 sign was worked out from the balance.',
+    );
+  });
   it('names the rows that do not follow', () => {
     expect(verdict(rec({ mismatched: [3] }), 'USD')).toEqual({
       tone: 'warn',
@@ -48,6 +58,16 @@ describe('what the review says about a statement', () => {
     const v = verdict(rec({ closing: 2_650 }), 'USD');
     expect(v.tone).toBe('warn');
     expect(v.text).toContain('The rows end at 76.50 USD, but the statement closes at 26.50 USD.');
+  });
+  it('compares nothing when only one of the two figures is known', () => {
+    expect(verdict(rec({ checked: 0, matched: 0, ends: undefined }), 'USD')).toEqual({
+      tone: 'plain',
+      text: 'This statement has no running balance, so the rows could not be cross-checked.',
+    });
+    expect(verdict(rec({ closing: undefined }), 'USD')).toEqual({
+      tone: 'plain',
+      text: 'The 3 rows that could be checked match the running balance.',
+    });
   });
   it('says when a direction is a guess', () => {
     expect(verdict(rec({ unverified: [2], checked: 2 }), 'USD')).toEqual({

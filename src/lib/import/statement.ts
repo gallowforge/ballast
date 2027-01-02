@@ -159,8 +159,10 @@ export function parseStatement(
   const rows: (StatementRow & { signed: boolean; hasAmount: boolean })[] = [];
   const skipped: ParsedStatement['skipped'] = [];
   const unread: number[] = [];
-  let opening: number | undefined;
-  let closing: number | undefined;
+  // The lines that state a balance, each with the number of transactions read before it.
+  const openings: { after: number; minor: number; carried: boolean }[] = [];
+  const closings: { after: number; minor: number }[] = [];
+  let moves = 0;
   let anySigned = false;
 
   table.forEach((r, idx) => {
@@ -183,11 +185,13 @@ export function parseStatement(
         : is.said(text);
 
     if (states(isOpening) || (!own && bal !== undefined && isCarried(desc))) {
-      opening = bal ?? amt(cell(r, c.amount))?.minor ?? amt(cell(r, c.credit))?.minor ?? opening;
+      const minor = bal ?? amt(cell(r, c.amount))?.minor ?? amt(cell(r, c.credit))?.minor;
+      if (minor !== undefined) openings.push({ after: moves, minor, carried: !states(isOpening) });
       return;
     }
     if (states(isClosing)) {
-      closing = bal ?? amt(cell(r, c.amount))?.minor ?? closing;
+      const minor = bal ?? amt(cell(r, c.amount))?.minor;
+      if (minor !== undefined) closings.push({ after: moves, minor });
       return;
     }
     if (!date) {
@@ -243,6 +247,7 @@ export function parseStatement(
       return;
     }
     if (signed) anySigned = true;
+    if (amount !== null) moves++;
     rows.push({
       line,
       date,
@@ -259,6 +264,19 @@ export function parseStatement(
   // Newest-first statements are walked oldest-first (stable for rows on the same day).
   const descending = isDescending(rows.map((r) => r.date));
   const ordered = descending ? [...rows].reverse() : rows;
+
+  // A balance stated between two transactions is only carried over from one page to the next. The
+  // statement's own stand before the first transaction or after the last one.
+  const above = <T extends { after: number }>(list: readonly T[]) =>
+    list.find((b) => b.after === 0);
+  const below = <T extends { after: number }>(list: readonly T[]) =>
+    list.findLast((b) => b.after === moves);
+  let opening = descending
+    ? (below(openings) ?? above(openings))?.minor
+    : (above(openings) ?? below(openings.filter((b) => !b.carried)))?.minor;
+  let closing = (
+    descending ? (above(closings) ?? below(closings)) : (below(closings) ?? above(closings))
+  )?.minor;
 
   let checked = 0;
   let matched = 0;
