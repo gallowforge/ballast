@@ -159,6 +159,72 @@ describe('runway with a salary, at the edges', () => {
         periodsShort: 0,
       });
     });
+    it('is short when a bill on the way cannot be paid, whatever comes in later', () => {
+      const inheritance = rec({
+        kind: 'income',
+        amount: 5_000_000,
+        accountId: 'sav',
+        unit: 'year',
+        startOn: '2027-10-20',
+      });
+      const target = { date: '2027-11-01', floor: 0, label: 'T' };
+      const r = runway(plan({ target, recurring: [inheritance] }), '2026-11-10');
+      // Twelve paydays need 24,000.00 by then, but the sixth one finds nothing left.
+      expect(r.runOut).toBe('2027-05-01');
+      expect(r.target).toMatchObject({
+        status: 'short',
+        balanceAt: 1_000_000 + 5_000_000 - 12 * 200_000,
+        surplus: 1_000_000 - 11 * 200_000,
+        sustainable: Math.floor(1_000_000 / 11),
+        periodsShort: 7,
+      });
+    });
+    it('counts a cost that cannot be met as the end of the road', () => {
+      const bill = rec({ amount: 900_000, accountId: 'sav', unit: 'year', startOn: '2026-12-20' });
+      const target = { date: '2027-02-15', floor: 50_000, label: 'T' };
+      const r = runway(plan({ target, recurring: [bill] }), '2026-11-10');
+      expect(r).toMatchObject({ runOut: '2026-12-20', periods: 1, lastFull: '2026-12-01' });
+      // What is there is used up, and never more than that.
+      expect(r.events.find((e) => e.kind === 'cost')!.delta).toBe(-800_000);
+      expect(Math.min(...r.points.map((p) => p.balance))).toBe(0);
+      expect(r.target).toMatchObject({ status: 'short', periods: 3, sustainable: 16_666 });
+      // Before the first payday no salary, however small, makes room for it.
+      const now = { ...bill, amount: 960_000, startOn: '2026-11-20' };
+      const none = runway(plan({ target, recurring: [now] }), '2026-11-10');
+      expect(none.target).toMatchObject({ status: 'short', sustainable: 0 });
+    });
+    it('names a salary that never runs out before the date, and nothing larger does', () => {
+      // A small generator, so the plans differ and every run sees the same ones.
+      let seed = 7;
+      const next = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+      let named = 0;
+      for (let i = 0; i < 300; i++) {
+        const flows = Array.from({ length: 1 + next(4) }, () =>
+          rec({
+            kind: next(2) ? 'income' : 'expense',
+            amount: 1 + next(900_000),
+            accountId: 'sav',
+            every: 1 + next(3),
+            unit: next(3) ? 'month' : 'year',
+            startOn: `2027-${String(1 + next(9)).padStart(2, '0')}-${String(1 + next(28)).padStart(2, '0')}`,
+          }),
+        );
+        const date = `2027-${String(6 + next(6)).padStart(2, '0')}-15`;
+        const target = { date, floor: next(2) * 100_000, label: 'T' };
+        const at = (amount: number) =>
+          runway(plan({ target, recurring: flows }), '2026-11-10', { salary: amount });
+        const most = at(1).target!.sustainable!;
+        if (!most) continue;
+        named++;
+        const good = at(most);
+        expect(good.target!.status).toBe('reaches');
+        expect(good.runOut === null || good.runOut > date).toBe(true);
+        const over = at(most + 1);
+        expect(over.target!.status).toBe('short');
+        expect(over.runOut! <= date).toBe(true);
+      }
+      expect(named).toBeGreaterThan(200);
+    });
     it('counts the payday on the target date itself as one short', () => {
       const r = runway(
         plan({ target: { date: '2027-05-01', floor: 0, label: 'T' } }),

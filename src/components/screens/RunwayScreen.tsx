@@ -283,7 +283,13 @@ export default function RunwayScreen() {
                     class={`text-[1.15rem] ${t.status === 'reaches' ? 'text-good' : 'text-bad'}`}
                   />
                 }
-                note={t.floor ? `above your floor of ${formatMoney(t.floor, base)}` : undefined}
+                note={
+                  t.status === 'short' && t.balanceAt >= t.floor
+                    ? 'at its lowest, before money comes in again'
+                    : t.floor
+                      ? `above your floor of ${formatMoney(t.floor, base)}`
+                      : undefined
+                }
               />
               {t.sustainable !== null && (
                 <Line

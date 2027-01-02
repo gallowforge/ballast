@@ -26,8 +26,9 @@ export interface TargetResult {
   balanceAt: Minor;
   /** Paydays (or months) between now and the target date. */
   periods: number;
+  /** Short when a payday or a cost on the way cannot be met, even if money comes in later. */
   status: 'reaches' | 'short';
-  /** Above the floor on the target date (negative when short). */
+  /** Above the floor on the target date; when short, how far below it the plan falls at worst. */
   surplus: Minor;
   /** The largest monthly salary (or net monthly spend) that still reaches the target. */
   sustainable: Minor | null;
@@ -47,7 +48,7 @@ export interface Runway {
   points: RunwayPoint[];
   /** The last payday that can be paid in full while staying above the floor. */
   lastFull: ISODate | null;
-  /** The first payday that cannot (or the month money falls below the floor). */
+  /** The first payday or cost that cannot (or the month money falls below the floor). */
   runOut: ISODate | null;
   /** Full paydays (or months) left from today. */
   periods: number;
@@ -179,8 +180,9 @@ function salaryRunway(
         lastFull = e.date;
         periods++;
       } else if (!runOut) runOut = e.date;
-      delta = -Math.min(amount, Math.max(0, bal));
-    }
+    } else if (delta < 0 && !runOut && bal + delta < floor) runOut = e.date;
+    // Nothing is ever paid with money that is not there.
+    if (delta < 0) delta = -Math.min(-delta, Math.max(0, bal));
     bal += delta;
     applied.push({ ...e, delta });
     points.push({ date: e.date, balance: bal });
@@ -218,11 +220,23 @@ function salaryTarget(
   days: ISODate[],
 ): TargetResult {
   const until = events.filter((e) => e.date <= target.date);
-  const periods = until.filter((e) => e.kind === 'salary').length;
-  const otherFlows = until.filter((e) => e.kind !== 'salary').reduce((s, e) => s + e.delta, 0);
-  const balanceAt = start + otherFlows - periods * amount;
-  const sustainable =
-    periods > 0 ? Math.max(0, divide(start - floor + otherFlows, periods, 'floor')) : null;
+  // Walked step by step, and not capped at zero, so a shortfall on the way shows: money that
+  // comes in later pays no earlier salary. Each payday and each cost allows at most what is above
+  // the floor by then, shared among the paydays so far; the smallest share is the largest salary.
+  let periods = 0;
+  let others = 0;
+  let lowest = Infinity;
+  let most = Infinity;
+  for (const e of until) {
+    if (e.kind === 'salary') periods++;
+    else others += e.delta;
+    if (e.kind === 'income') continue;
+    const room = start - floor + others;
+    lowest = Math.min(lowest, room - periods * amount);
+    most = Math.min(most, periods ? divide(room, periods, 'floor') : room < 0 ? 0 : Infinity);
+  }
+  const balanceAt = start + others - periods * amount;
+  const short = lowest < 0 || balanceAt < floor;
   const periodsShort =
     runOut && runOut <= target.date
       ? days.filter((d) => d >= runOut && d <= target.date).length
@@ -233,9 +247,9 @@ function salaryTarget(
     floor,
     balanceAt,
     periods,
-    status: balanceAt >= floor ? 'reaches' : 'short',
-    surplus: balanceAt - floor,
-    sustainable,
+    status: short ? 'short' : 'reaches',
+    surplus: short ? Math.min(lowest, balanceAt - floor) : balanceAt - floor,
+    sustainable: periods > 0 ? Math.max(0, most) : null,
     periodsShort,
   };
 }
