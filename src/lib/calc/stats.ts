@@ -1,5 +1,5 @@
 import { addDays, eachDay, weekday, type Cycle } from '../dates';
-import { divide, type Minor } from '../money/money';
+import { divide, scale, type Minor } from '../money/money';
 import type { ISODate, LedgerData, Txn } from '../model';
 
 export type TxnFilter = (t: Txn) => boolean;
@@ -118,6 +118,11 @@ export function median(values: readonly number[]): number {
   const s = [...values].sort((a, b) => a - b);
   const mid = s.length >> 1;
   return s.length % 2 ? s[mid]! : divide(s[mid - 1]! + s[mid]!, 2);
+}
+
+/** The change from one total to the next in whole percent; null with nothing to compare with. */
+export function percentChange(now: Minor, before: Minor): number | null {
+  return before ? scale(now - before, 100, before) : null;
 }
 
 /** Days in a range, inclusive. */

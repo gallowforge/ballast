@@ -17,6 +17,7 @@ import {
   byWeekday,
   cashflow,
   income,
+  percentChange,
   spending,
   topPayees,
 } from '@/lib/calc/stats';
@@ -110,7 +111,7 @@ export default function InsightsScreen() {
 
   const { cats, catMap, prevCats } = view;
   const exp = currency(base).exp;
-  const change = view.prevOut ? Math.round(((view.out - view.prevOut) / view.prevOut) * 100) : null;
+  const change = percentChange(view.out, view.prevOut);
   const wdMax = Math.max(1, ...view.weekdays);
   const strip = cats.slice(0, 8);
   const rest = cats.slice(8).reduce((s, c) => s + c.total, 0);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { budgetState, carryInto, suggestBudget } from '../calc/budgets';
 import { monthlyEquivalent, nextDue, nth, occurrences, upcoming } from '../calc/recurring';
-import { byCategory, income, spending as spent, topPayees } from '../calc/stats';
+import { byCategory, income, percentChange, spending as spent, topPayees } from '../calc/stats';
 import { cycleOf } from '../dates';
 import type { Budget } from '../model';
 import { data, rec, spending, txn } from './fixtures';
@@ -180,5 +180,20 @@ describe('totals, at the edges', () => {
       'B',
     ]);
     expect(topPayees(many, '2026-11-01', '2026-11-30', 2)).toHaveLength(2);
+  });
+});
+
+describe('the change from the period before', () => {
+  it.each([
+    [150, 100, 50],
+    [50, 100, -50],
+    [100, 100, 0],
+    [0, 100, -100],
+    [1_005, 1_000, 1],
+    [995, 1_000, -1],
+    [1_004, 1_000, 0],
+    [100, 0, null],
+  ])('from %2$i to %1$i is %3$s', (now, before, percent) => {
+    expect(percentChange(now, before)).toBe(percent);
   });
 });
