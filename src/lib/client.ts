@@ -1,4 +1,6 @@
 /** Starts the store in the browser and handles the URL switches (?demo=1, ?add=1). */
+import { backupFileName, backupJSON } from './backup';
+import { toast } from './bus';
 import { today } from './dates';
 import { buildDemo } from './demo';
 import { browserPersistence } from './store/persist';
@@ -43,6 +45,23 @@ export async function protect(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** Hands a file to the browser to save. */
+export function download(name: string, text: string, type: string): void {
+  const blob = new Blob([text], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+export function exportBackup(): void {
+  download(backupFileName(), backupJSON(getState()), 'application/json');
+  toast({ message: 'Backup saved', tone: 'good' });
 }
 
 export function loadDemo(): void {

@@ -15,6 +15,7 @@ let starting: Promise<void> | null = null;
 let channel: BroadcastChannel | null = null;
 let saving: Promise<void> = Promise.resolve();
 let inFlight = 0;
+let failures = 0;
 let lastStamp = 0;
 
 /** An increasing stamp for each change, so the newest saved copy always wins. */
@@ -48,15 +49,32 @@ function persist() {
   inFlight++;
   saving = saving
     .then(() => persistence?.save(snapshot, at))
-    .then(() => channel?.postMessage({ type: 'saved' }))
-    .catch((err) => console.error('Ballast could not save', err))
+    .then(() => {
+      count(0);
+      channel?.postMessage({ type: 'saved' });
+    })
+    .catch((err) => {
+      console.error('Ballast could not save', err);
+      count(failures + 1);
+    })
     .finally(() => inFlight--);
   return saving;
 }
 
+function count(n: number) {
+  if (n === failures) return;
+  failures = n;
+  notify();
+}
+
+/** How many saves in a row have failed: 0 while everything is kept on this device. */
+export function failedSaves(): number {
+  return failures;
+}
+
 /** Called as the page hides or closes: if a write has not finished, keep a synchronous copy. */
 export function flushSync(): void {
-  if (inFlight > 0) persistence?.saveSync?.(state, stamp());
+  if (inFlight > 0 || failures > 0) persistence?.saveSync?.(state, stamp());
 }
 
 /** Loads saved data once, posts anything that fell due, and starts listening to other tabs. */
@@ -129,6 +147,7 @@ export async function wipe(): Promise<void> {
   state = emptyData(localCurrency());
   await saving;
   await persistence?.clear();
+  failures = 0;
   channel?.postMessage({ type: 'saved' });
   notify();
 }
@@ -145,5 +164,6 @@ export function __reset(): void {
   listeners.clear();
   saving = Promise.resolve();
   inFlight = 0;
+  failures = 0;
   lastStamp = 0;
 }

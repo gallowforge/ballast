@@ -12,9 +12,11 @@ import { SITE } from '@/lib/site';
   <h2>What is stored, and where</h2>
   <p>
     Your accounts, transactions, budgets, recurring items, rules and settings are kept in your
-    browser's IndexedDB storage for this site, and nowhere else. The light or dark choice is kept in
-    local storage. Ballast asks the browser to keep this data even when space runs low; you can see
-    the answer in Settings.
+    browser's IndexedDB storage for this site. If that storage does not take a change, or the page
+    closes before it has, a copy waits in the browser's local storage for this site until it can be
+    moved over. Nothing is kept anywhere else. The light or dark choice is in local storage too.
+    Ballast asks the browser to keep this data even when space runs low; you can see the answer in
+    Settings.
   </p>
 
   <h2>What is sent</h2>

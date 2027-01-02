@@ -5,7 +5,7 @@ import { CURRENCIES, currency } from '@/lib/money/currency';
 import { typedRate } from '@/lib/money/fx';
 import { CATEGORY_ICONS } from '@/lib/icons';
 import { balances } from '@/lib/ledger';
-import { backupFileName, backupJSON, mergeData, parseBackup, transactionsCSV } from '@/lib/backup';
+import { mergeData, parseBackup, transactionsCSV } from '@/lib/backup';
 import type { Account, AccountRole, Category, LedgerData } from '@/lib/model';
 import {
   addAccount,
@@ -21,7 +21,7 @@ import {
   updateCategory,
 } from '@/lib/store/ops';
 import { apply, undo, wipe } from '@/lib/store/store';
-import { loadDemo, protect } from '@/lib/client';
+import { download, exportBackup, loadDemo, protect } from '@/lib/client';
 import { toast } from '@/lib/bus';
 import { SITE, url } from '@/lib/site';
 import {
@@ -39,17 +39,6 @@ import { Money } from '../ui/Money';
 import { Sheet } from '../ui/Sheet';
 import { useLedger, useToday } from '../ui/hooks';
 import { getTheme, setTheme, type ThemeChoice } from '../shell/theme';
-
-function download(name: string, text: string, type: string) {
-  const blob = new Blob([text], { type });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 
 export default function SettingsScreen() {
   const { data, ready } = useLedger();
@@ -420,10 +409,7 @@ export default function SettingsScreen() {
           <button
             type="button"
             class="btn btn-soft h-auto flex-col items-start gap-1 rounded-md p-4 text-left whitespace-normal"
-            onClick={() => (
-              download(backupFileName(today), backupJSON(data), 'application/json'),
-              toast({ message: 'Backup saved', tone: 'good' })
-            )}
+            onClick={exportBackup}
           >
             <Icon name="download" size={20} class="text-gold-ink" />
             <span class="font-bold">Export a backup</span>

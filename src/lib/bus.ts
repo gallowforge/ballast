@@ -25,6 +25,8 @@ export interface ToastInput {
   tone?: ToastTone;
   action?: { label: string; run: () => void };
   ms?: number;
+  /** A toast with a key takes the place of the last one with it; an empty message only removes it. */
+  key?: string;
 }
 
 export function toast(input: ToastInput | string): void {

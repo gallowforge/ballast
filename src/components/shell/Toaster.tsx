@@ -14,7 +14,10 @@ export function Toaster() {
     const on = (e: Event) => {
       const t = (e as CustomEvent<ToastInput>).detail;
       const id = next++;
-      setItems((list) => [...list.slice(-2), { ...t, id }]);
+      setItems((all) => {
+        const list = all.filter((x) => !t.key || x.key !== t.key);
+        return t.message ? [...list.slice(-2), { ...t, id }] : list;
+      });
       const ms = t.ms ?? (t.action ? 7000 : 4000);
       if (Number.isFinite(ms))
         window.setTimeout(() => setItems((list) => list.filter((x) => x.id !== id)), ms);

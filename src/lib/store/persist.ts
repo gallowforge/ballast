@@ -3,7 +3,7 @@ import type { LedgerData } from '../model';
 /**
  * Where the data lives: IndexedDB in browsers (localStorage where IndexedDB is blocked), memory in
  * tests. Every write carries a stamp (`at`, increasing) taken when the change was made, so the
- * newest copy always wins, however the writes interleave.
+ * newest copy always wins, however the writes interleave and wherever they landed.
  */
 export interface Persistence {
   load(): Promise<unknown>;
@@ -16,6 +16,8 @@ export interface Persistence {
 interface Stamped {
   at: number;
   data: unknown;
+  /** Written by a visit that could not read the database, so it may lack what is in there. */
+  blind?: boolean;
 }
 
 // The stored names keep the app's first name, Ledger, so data saved before the rename to Ballast
@@ -71,69 +73,89 @@ function readLS(key: string): Stamped | null {
   }
 }
 
-function dropPendingUpTo(at: number) {
-  try {
-    const p = readLS(PENDING);
-    if (p && p.at <= at) localStorage.removeItem(PENDING);
-  } catch {
-    /* ignore */
+/** Removes the copies in localStorage that are no newer than what has been saved. */
+function dropUpTo(at: number, ...keys: string[]) {
+  for (const key of keys) {
+    try {
+      const copy = readLS(key);
+      if (copy && copy.at <= at) localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
 export function browserPersistence(): Persistence {
   let dbp: Promise<IDBDatabase> | null = null;
-  const db = () => (dbp ??= open());
   const hasIDB = typeof indexedDB !== 'undefined';
+  /** The database could not be read when the page opened, so what it holds is not known. */
+  let blind = false;
 
-  const readMain = async (): Promise<Stamped | null> => {
+  /** One request to the database. A connection can be lost while the page is open: try a new one. */
+  const db = async <T>(
+    mode: IDBTransactionMode,
+    run: (s: IDBObjectStore) => IDBRequest<T>,
+  ): Promise<T> => {
+    for (let again = false; ; again = true) {
+      try {
+        return await tx(await (dbp ??= open()), mode, run);
+      } catch (err) {
+        dbp = null;
+        if (again) throw err;
+      }
+    }
+  };
+  const write = async ({ at, data }: Stamped) => {
+    let hidden = false;
     if (hasIDB) {
       try {
-        return unstamp(await tx(await db(), 'readonly', (s) => s.get(KEY)));
+        // Never over something this visit has not seen.
+        hidden = blind && !!(await db('readonly', (s) => s.get(KEY)));
+        blind = hidden;
+        if (!hidden) {
+          await db('readwrite', (s) => s.put({ at, data }, KEY));
+          dropUpTo(at, LS_KEY, PENDING);
+          return;
+        }
       } catch {
         /* fall through to localStorage */
       }
     }
-    return readLS(LS_KEY);
-  };
-  const writeMain = async (rec: Stamped) => {
-    if (hasIDB) {
-      try {
-        await tx(await db(), 'readwrite', (s) => s.put(rec, KEY));
-        return;
-      } catch {
-        /* fall through */
-      }
-    }
-    localStorage.setItem(LS_KEY, JSON.stringify(rec));
+    localStorage.setItem(LS_KEY, JSON.stringify({ at, data, blind: blind || undefined }));
+    dropUpTo(at, PENDING);
+    if (hidden) throw new Error('the database holds data that could not be read at the start');
   };
 
   return {
     async load() {
-      const main = await readMain();
-      const pending = readLS(PENDING);
-      // A snapshot taken while the page was closing wins only when it is newer than what was saved.
-      if (pending && (!main || pending.at > main.at)) {
-        try {
-          await writeMain(pending);
-        } catch {
-          /* keep the pending copy for next time */
-          return pending.data;
-        }
-      }
+      let best: Stamped | null = null;
+      let read = hasIDB;
       try {
-        localStorage.removeItem(PENDING);
+        if (hasIDB) best = unstamp(await db('readonly', (s) => s.get(KEY)));
       } catch {
-        /* ignore */
+        read = false;
       }
-      return pending && (!main || pending.at > main.at) ? pending.data : main?.data;
+      const main = best;
+      // The newest copy wins: a change may have gone to localStorage while the database failed, or
+      // as the page closed.
+      const kept = readLS(LS_KEY);
+      for (const copy of [kept, readLS(PENDING)])
+        if (copy && (!best || (copy.at > best.at && !(main && copy.blind)))) best = copy;
+      blind = hasIDB && !read && (!best || !!best.blind);
+      if (!best) return undefined;
+      if (best !== (read ? main : kept)) {
+        try {
+          await write(best);
+        } catch {
+          /* the copy stays where it is for next time */
+        }
+      } else dropUpTo(best.at, PENDING, ...(read ? [LS_KEY] : []));
+      return best.data;
     },
-    async save(data, at) {
-      await writeMain({ at, data });
-      dropPendingUpTo(at);
-    },
+    save: (data, at) => write({ at, data }),
     saveSync(data, at) {
       try {
-        localStorage.setItem(PENDING, JSON.stringify({ at, data }));
+        localStorage.setItem(PENDING, JSON.stringify({ at, data, blind: blind || undefined }));
       } catch {
         /* storage full or blocked: nothing more can be done while closing */
       }
@@ -147,7 +169,7 @@ export function browserPersistence(): Persistence {
       }
       if (!hasIDB) return;
       try {
-        await tx(await db(), 'readwrite', (s) => s.delete(KEY));
+        await db('readwrite', (s) => s.delete(KEY));
       } catch {
         /* ignore */
       }

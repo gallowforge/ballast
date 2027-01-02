@@ -1,7 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import { openTxn, toast } from '@/lib/bus';
+import { exportBackup } from '@/lib/client';
 import { catchUp } from '@/lib/store/ops';
-import { apply, getState, isReady } from '@/lib/store/store';
+import { apply, failedSaves, getState, isReady } from '@/lib/store/store';
 import { url } from '@/lib/site';
 import { useKey, useLedger, useToday } from '../ui/hooks';
 import { Palette } from './Palette';
@@ -22,6 +23,20 @@ export default function Shell() {
     document.addEventListener('astro:after-swap', mark);
     return () => document.removeEventListener('astro:after-swap', mark);
   }, [books]);
+
+  // A change that did not reach the device is said at once and for as long as it is true.
+  const failed = failedSaves();
+  useEffect(() => {
+    if (failed)
+      toast({
+        key: 'save',
+        tone: 'warn',
+        message: 'Your last changes are not saved on this device. Export a backup to keep them.',
+        action: { label: 'Export', run: exportBackup },
+        ms: Infinity,
+      });
+    else toast({ key: 'save', message: '' });
+  }, [failed]);
 
   // A new day while the app stays open: post whatever fell due.
   useEffect(() => {

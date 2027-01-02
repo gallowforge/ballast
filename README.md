@@ -134,7 +134,7 @@ flowchart LR
 <summary><b>Privacy, by construction</b></summary>
 <br>
 
-Ballast is static HTML and JavaScript with no backend. Your data lives in this site's IndexedDB storage in your browser, and Ballast asks the browser to keep it even when space runs low. If the page closes while a save is still in flight, a synchronous copy is kept and picked up on the next visit. The Content Security Policy allows connections only to the site itself, and there are no cookies, analytics, third-party fonts or scripts. Statement files are read in the tab and not kept; a statement password is used once and never stored. Settings exports, restores and deletes everything.
+Ballast is static HTML and JavaScript with no backend. Your data lives in this site's IndexedDB storage in your browser, and Ballast asks the browser to keep it even when space runs low. If the page closes while a save is still in flight, or the database does not take it, a copy is kept in local storage and moved into the database on the next visit. If neither takes a change, Ballast says so and offers a backup. The Content Security Policy allows connections only to the site itself, and there are no cookies, analytics, third-party fonts or scripts. Statement files are read in the tab and not kept; a statement password is used once and never stored. Settings exports, restores and deletes everything.
 
 </details>
 

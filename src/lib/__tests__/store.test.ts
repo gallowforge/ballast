@@ -115,6 +115,47 @@ describe('the store', () => {
   });
 });
 
+describe('a save that fails', () => {
+  it('is counted and told to the screens until one succeeds', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const p = memoryPersistence();
+    const { save } = p;
+    const refuse = async () => {
+      throw new Error('QuotaExceededError');
+    };
+    const synced: unknown[] = [];
+    p.saveSync = (d) => void synced.push(d);
+    await store.start(p, () => '2026-11-08');
+    const seen: number[] = [];
+    store.subscribe(() => seen.push(store.failedSaves()));
+
+    p.save = refuse;
+    store.apply(setSettings({ name: 'A' }));
+    await store.flush();
+    store.apply(setSettings({ name: 'B' }));
+    await store.flush();
+    expect(store.failedSaves()).toBe(2);
+    expect(seen).toEqual([0, 1, 1, 2]);
+    // The page closes with the change still unsaved: one more try.
+    store.flushSync();
+    expect(synced).toHaveLength(1);
+
+    p.save = save;
+    store.apply(setSettings({ name: 'C' }));
+    await store.flush();
+    expect(store.failedSaves()).toBe(0);
+    expect(seen).toEqual([0, 1, 1, 2, 2, 0]);
+
+    p.save = refuse;
+    store.apply(setSettings({ name: 'D' }));
+    await store.flush();
+    await store.wipe();
+    expect(store.failedSaves()).toBe(0);
+    expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+});
+
 describe('backups', () => {
   const full = () =>
     addTxn({
