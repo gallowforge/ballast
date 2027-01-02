@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { detectMapping } from '../import/detect';
@@ -6,9 +7,10 @@ import { groupLines, linesToTable, pageText, type TextItem } from '../import/pdf
 import { extractItems, PdfNoTextError, PdfPasswordError } from '../import/pdf-text';
 import { isSound, parseStatement } from '../import/statement';
 import { sourceFromPdf } from '../import/importer';
+import { fixture } from './fixtures';
 
-const file = (name: string) => new Uint8Array(readFileSync(`tests/fixtures/${name}`));
-const expected = JSON.parse(readFileSync('tests/fixtures/sample-statement.json', 'utf8'));
+const file = (name: string) => new Uint8Array(readFileSync(fixture(name)));
+const expected = JSON.parse(readFileSync(fixture('sample-statement.json'), 'utf8'));
 const lib = pdfjs as unknown as Parameters<typeof extractItems>[0];
 
 const item = (str: string, x: number, y: number, page = 1): TextItem => ({
@@ -57,7 +59,7 @@ describe('a PDF that names a character map', () => {
     ['KSCms-UHC-H', 'Korea1', 'B3AFC2A5', '날짜'],
   ])('is read through %s', async (encoding, ordering, hex, text) => {
     const pdf = mapped(encoding, ordering, hex);
-    const maps = `${process.cwd()}/node_modules/pdfjs-dist/cmaps/`;
+    const maps = fileURLToPath(new URL('../../../node_modules/pdfjs-dist/cmaps/', import.meta.url));
     const { items } = await extractItems(lib, pdf, undefined, maps);
     expect(items.map((i) => i.str).filter((s) => s.trim())).toEqual([text, '2026-11-08']);
   });

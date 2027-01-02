@@ -3,6 +3,10 @@ import type { Account, LedgerData, Recurring, Txn } from '../model';
 
 let n = 0;
 
+/** A file in tests/fixtures, wherever the tests are started from. */
+export const fixture = (name: string): URL =>
+  new URL(`../../../tests/fixtures/${name}`, import.meta.url);
+
 export function data(patch: Partial<LedgerData> = {}): LedgerData {
   return {
     ...emptyData(),

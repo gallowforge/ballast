@@ -17,10 +17,10 @@ import { cycleSummary } from '../calc/cycle';
 import { balance } from '../ledger';
 import type { LedgerData } from '../model';
 import { MAX_AMOUNT } from '../money/money';
-import { data, savings, spending, txn } from './fixtures';
+import { data, fixture, savings, spending, txn } from './fixtures';
 
-const csv = readFileSync('tests/fixtures/sample-statement.csv', 'utf8');
-const expected = JSON.parse(readFileSync('tests/fixtures/sample-statement.json', 'utf8'));
+const csv = readFileSync(fixture('sample-statement.csv'), 'utf8');
+const expected = JSON.parse(readFileSync(fixture('sample-statement.json'), 'utf8'));
 
 describe('amounts larger than anyone has', () => {
   it('are listed as unread, and the rest of the statement is imported', () => {

@@ -10,13 +10,14 @@ import {
 } from '../import/file';
 import { sourceFromText } from '../import/importer';
 import { PdfNoTextError } from '../import/pdf-text';
+import { fixture } from './fixtures';
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...Buffer.from(p)] : p)));
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52];
 const ZIP = [0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0x06, 0, 0x08, 0];
-const csv = readFileSync('tests/fixtures/sample-statement.csv');
-const pdf = readFileSync('tests/fixtures/sample-statement.pdf');
+const csv = readFileSync(fixture('sample-statement.csv'));
+const pdf = readFileSync(fixture('sample-statement.pdf'));
 
 function refused(run: () => unknown): string {
   try {
