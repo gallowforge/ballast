@@ -4,7 +4,7 @@
  */
 import { cycleOf, type ISODate } from '../dates';
 import { cross, normalizeRate } from '../money/fx';
-import type { Minor } from '../money/money';
+import { MAX_AMOUNT, type Minor } from '../money/money';
 import { uid } from '../ids';
 import { rateFor, toBase } from '../ledger';
 import type {
@@ -37,13 +37,16 @@ function accountCurrency(data: LedgerData, id: string): string {
   return data.accounts.find((a) => a.id === id)?.currency ?? data.settings.base;
 }
 
+/** A converted amount; 0 when there is none, or when it is above what a stored amount may be. */
+const held = (v: Minor | null): Minor => (v !== null && v <= MAX_AMOUNT ? v : 0);
+
 /**
  * Fills in the base-currency value (and a transfer's received amount) from the latest rates. What
  * cannot be worked out without a rate is 0, which counts for nothing, until setRate fills it in.
  */
 export function completeTxn(data: LedgerData, input: TxnInput): Txn {
   const cur = accountCurrency(data, input.accountId);
-  const base = input.base ?? toBase(data, input.amount, cur) ?? 0;
+  const base = input.base ?? held(toBase(data, input.amount, cur));
   const txn: Txn = {
     ...input,
     id: input.id ?? uid('t'),
@@ -228,7 +231,7 @@ function valued(d: LedgerData, code: string): Txn[] {
         next.toAmount = between(d, t.amount, t.accountId, t.toAccountId);
     }
     if (next.amount !== t.amount || (from === code && lacks(t.base, t.amount)))
-      next.base = toBase(d, next.amount, from) ?? 0;
+      next.base = held(toBase(d, next.amount, from));
     return next;
   });
 }
@@ -466,7 +469,7 @@ function between(data: LedgerData, minor: Minor, fromAccount: string, toAccount:
   if (from === to) return minor;
   const rFrom = rateFor(data, from);
   const rTo = rateFor(data, to);
-  return (rFrom && rTo ? cross(minor, from, to, rFrom, rTo) : null) ?? 0;
+  return held(rFrom && rTo ? cross(minor, from, to, rFrom, rTo) : null);
 }
 
 /** An amount in the main currency expressed in an account's own: divided by its rate, exactly. */
@@ -474,7 +477,7 @@ function convertFromBase(data: LedgerData, baseAmount: Minor, accountId: string)
   const cur = accountCurrency(data, accountId);
   const rate = rateFor(data, cur);
   if (cur === data.settings.base || !rate) return baseAmount;
-  return cross(baseAmount, data.settings.base, cur, '1', rate) ?? baseAmount;
+  return held(cross(baseAmount, data.settings.base, cur, '1', rate));
 }
 
 /** Marks a manual recurring item as paid today (or on its due date). */

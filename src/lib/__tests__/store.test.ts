@@ -424,6 +424,7 @@ describe('backups', () => {
     loses('txns', { ...move, toAccountId: 'nope' }),
     keeps('txns', { ...move, toAmount: undefined }, move),
     keeps('txns', { ...spend, base: -7 }, spend),
+    keeps('txns', { ...spend, base: over }, { ...spend, base: 0 }),
     keeps('txns', { ...spend, amount: MAX_AMOUNT, base: MAX_AMOUNT }),
     loses('txns', { ...spend, amount: over }),
     loses('txns', { ...spend, amount: -1 }),

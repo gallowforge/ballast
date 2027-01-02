@@ -136,7 +136,8 @@ export function sanitize(raw: unknown): Sanitized {
       kind,
       accountId: t.accountId,
       amount: t.amount,
-      base: money(t.base) && t.base >= 0 ? t.base : t.amount,
+      // One above the limit was converted from another currency, whose own figure is no value here.
+      base: int(t.base) && t.base >= 0 ? (money(t.base) ? t.base : 0) : t.amount,
       payee: str(t.payee).slice(0, 120),
       source: (['manual', 'import', 'recurring', 'salary', 'demo'] as const).includes(
         t.source as never,

@@ -29,6 +29,9 @@ import {
   updateRecurring,
   updateTxn,
 } from '../store/ops';
+import { sanitize } from '../backup';
+import { MAX_AMOUNT } from '../money/money';
+import type { LedgerData } from '../model';
 import { data, rec, savings, spending, txn, wallet } from './fixtures';
 
 const base = () =>
@@ -266,6 +269,46 @@ describe('balances', () => {
     expect(Object.fromEntries(balances(d))).toEqual({ sav: 2_800_000, cur: 195_000, eur: 10_000 });
     expect(balance(d, 'cur', '2026-11-01')).toBe(200_000);
     expect(netWorth(d)).toEqual({ total: 2_800_000 + 195_000 + 11_000, missing: [] });
+  });
+});
+
+describe('an amount that passes the limit once it is converted', () => {
+  const d = data({
+    accounts: [
+      spending,
+      { ...wallet, id: 'idr', currency: 'IDR' },
+      { ...savings, currency: 'IDR' },
+    ],
+    rates: { IDR: { rate: '0.00005', on: '2026-11-01' } },
+  });
+  const limit = MAX_AMOUNT / 20_000; // in cents: what makes a hundred billion rupiah
+
+  it('is kept up to the limit, and counts for nothing above it', () => {
+    const move = { date: '2026-11-02', kind: 'transfer', accountId: 'cur', payee: 'A' } as const;
+    const after = (amount: number) =>
+      addTxn({ ...move, toAccountId: 'idr', amount, source: 'manual' })(d).txns[0];
+    expect(after(limit)).toMatchObject({ amount: limit, toAmount: MAX_AMOUNT });
+    expect(after(limit + 1)).toMatchObject({ amount: limit + 1, toAmount: 0 });
+  });
+
+  it('is never written in a form the next start would drop', () => {
+    const big = limit + 1;
+    const rich: LedgerData = {
+      ...d,
+      salary: {
+        active: true,
+        amount: big,
+        fromAccountId: 'sav',
+        toAccountId: 'cur',
+        autoPost: true,
+        startedOn: '2026-11-01',
+      },
+    };
+    const paid = catchUp(rich, '2026-11-08');
+    expect(paid.posted).toBe(1);
+    const s = sanitize(JSON.parse(JSON.stringify(paid.data)));
+    expect(s.dropped).toBe(0);
+    expect(s.data.txns).toEqual(JSON.parse(JSON.stringify(paid.data.txns)));
   });
 });
 
