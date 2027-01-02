@@ -226,6 +226,22 @@ describe('this month, at the edges', () => {
       // Due on the 3rd, 10th, 17th and 24th: the one on the 10th is paid, and two are to come.
       expect(cycleSummary(d, '2026-11-09').billsAhead).toBe(62_000);
     });
+    it('goes to the nearer of two bills of one amount, and leaves the other to come', () => {
+      const phone = rec({ id: 'phone', amount: 31_000, startOn: '2026-01-11' });
+      const water = rec({ id: 'water', amount: 31_000, startOn: '2026-01-08' });
+      for (const recurring of [
+        [phone, water],
+        [water, phone],
+      ]) {
+        const d = { ...withTxns(on('2026-11-08')), recurring };
+        expect(cycleSummary(d, '2026-11-09').billsAhead).toBe(31_000);
+      }
+    });
+    it('is not met by spending that equals money due to come in', () => {
+      const d = { ...withTxns(on('2026-11-03')), recurring: [{ ...gym, kind: 'income' as const }] };
+      // 2,050.00 to spend over the month; a third of it is 683.33.
+      expect(cycleSummary(d, '2026-11-10').pace).toBe(81_000 - 68_333);
+    });
   });
 
   describe('the everyday pace', () => {

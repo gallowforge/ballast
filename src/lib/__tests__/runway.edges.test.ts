@@ -121,6 +121,65 @@ describe('runway with a salary, at the edges', () => {
     expect(r.missing.map((a) => a.id)).toEqual(['gbpsav']);
   });
 
+  it('lists a payday at what is there to pay, so the events add up to the balance', () => {
+    const r = runway(plan({ salary: { ...salary, amount: 300_000 } }), '2026-11-10');
+    const paid = r.events.map((e) => e.delta);
+    expect(paid.slice(0, 4)).toEqual([-300_000, -300_000, -300_000, -100_000]);
+    expect(paid.reduce((sum, delta) => sum + delta, r.start)).toBe(0);
+  });
+
+  describe('from below the floor', () => {
+    const low = (p: Partial<LedgerData>) =>
+      plan({
+        accounts: [{ ...savings, opening: 100_000 }, spending],
+        target: { date: '2026-12-15', floor: 300_000, label: 'T' },
+        ...p,
+      });
+    const once = (startOn: string, amount: number) =>
+      rec({ kind: 'income', amount, accountId: 'sav', unit: 'year', startOn });
+
+    it('runs out on the next payday, not on a day money comes in', () => {
+      const r = runway(low({ recurring: [once('2026-11-20', 50_000)] }), '2026-11-10');
+      expect(r).toMatchObject({ runOut: '2026-12-01', periods: 0, lastFull: null });
+    });
+    it('does not run out on a cost worth less than a cent', () => {
+      const won = { ...savings, id: 'won', currency: 'KRW', opening: 0 };
+      const r = runway(
+        low({
+          accounts: [{ ...savings, opening: 100_000 }, spending, won],
+          rates: { KRW: { rate: '0.0007', on: '2026-11-01' } },
+          recurring: [rec({ amount: 1, accountId: 'won', startOn: '2026-11-20' })],
+        }),
+        '2026-11-10',
+      );
+      expect(r.runOut).toBe('2026-12-01');
+    });
+    it('reaches the target when enough comes in before the first payday', () => {
+      const r = runway(
+        low({
+          salary: { ...salary, amount: 50_000 },
+          recurring: [once('2026-11-15', 100_000), once('2026-11-25', 200_000)],
+        }),
+        '2026-11-10',
+      );
+      expect(r.target).toMatchObject({
+        status: 'reaches',
+        balanceAt: 350_000,
+        surplus: 50_000,
+        sustainable: 100_000,
+      });
+    });
+    it('is short by what is missing when nothing moves before the date', () => {
+      const target = { date: '2026-11-20', floor: 300_000, label: 'T' };
+      expect(runway(low({ target }), '2026-11-10').target).toMatchObject({
+        status: 'short',
+        balanceAt: 100_000,
+        surplus: -200_000,
+        periods: 0,
+      });
+    });
+  });
+
   describe('against a target date', () => {
     it('has no largest salary to name before the next payday', () => {
       const r = runway(
@@ -192,6 +251,26 @@ describe('runway with a salary, at the edges', () => {
       const now = { ...bill, amount: 960_000, startOn: '2026-11-20' };
       const none = runway(plan({ target, recurring: [now] }), '2026-11-10');
       expect(none.target).toMatchObject({ status: 'short', sustainable: 0 });
+    });
+    it('shares what a cost before the first payday leaves among the paydays', () => {
+      const target = { date: '2027-02-15', floor: 100_000, label: 'T' };
+      const yearly = { accountId: 'sav', unit: 'year' } as const;
+      const after = (cost: number, income: number) =>
+        runway(
+          plan({
+            target,
+            recurring: [
+              rec({ ...yearly, amount: cost, startOn: '2026-11-20' }),
+              rec({ ...yearly, amount: income, startOn: '2026-11-25', kind: 'income' }),
+            ],
+          }),
+          '2026-11-10',
+        ).target;
+      expect(after(600_000, 300_000)).toMatchObject({ status: 'reaches', sustainable: 200_000 });
+      // A cost that leaves exactly the floor is met.
+      expect(after(900_000, 600_000)).toMatchObject({ status: 'reaches', sustainable: 200_000 });
+      // One cent more is not, and money that comes in afterwards does not pay it.
+      expect(after(900_001, 600_001)).toMatchObject({ status: 'short', sustainable: 0 });
     });
     it('names a salary that never runs out before the date, and nothing larger does', () => {
       // A small generator, so the plans differ and every run sees the same ones.

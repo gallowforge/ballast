@@ -30,6 +30,9 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Undoing an import had no way back.** Its message now has an Undo of its own.
 - **A statement password stayed in its box after "Choose another file".** The password and the locked file are now let go at once.
 - **The add sheet could open before your data had been read**, and what was saved in it then was lost. It now waits.
+- **An amount with a unit that ends in a dot was read a hundred times too large.** `49,90 kr.` came in as 4,990.00, because the dot of `kr.` hid the decimal comma. The same held for `Dr.` and the like.
+- **A balance carried over from one page to the next was taken for the opening one**, and the first transaction could then come in with the wrong sign. Only the lines before the first transaction or after the last one now state the balances of the statement.
+- A number with a letter inside (`5O.00`) is listed as unread instead of losing the letter.
 - An address in Settings that ended in something other than a section's name could raise an error in the background.
 
 ## 1.4.0 (2027-01-02)

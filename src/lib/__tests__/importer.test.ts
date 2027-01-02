@@ -10,6 +10,7 @@ import {
   readStatement,
   sourceFromCSV,
   summarize,
+  type Source,
 } from '../import/importer';
 import { applyImport, setRate, undoImport } from '../store/ops';
 import { backupJSON, parseBackup } from '../backup';
@@ -17,7 +18,7 @@ import { cycleSummary } from '../calc/cycle';
 import { balance } from '../ledger';
 import type { LedgerData } from '../model';
 import { MAX_AMOUNT } from '../money/money';
-import { data, fixture, savings, spending, txn } from './fixtures';
+import { data, fixture, savings, spending, txn, wallet } from './fixtures';
 
 const csv = readFileSync(fixture('sample-statement.csv'), 'utf8');
 const expected = JSON.parse(readFileSync(fixture('sample-statement.json'), 'utf8'));
@@ -137,6 +138,65 @@ describe('a currency column', () => {
     expect(currencyOf(source, mappingFor(source))).toBe('EUR');
     const plain = sourceFromCSV(`Currency: GBP\n${csv}`, 'x');
     expect(currencyOf(plain, mappingFor(plain))).toBe('GBP');
+  });
+  it('may be the first column', () => {
+    const source = sourceFromCSV(
+      'Currency,Date,Description,Amount\nEUR,2026-11-02,Bakery,-4.20\nEUR,2026-11-03,Market,-18.00',
+      'x',
+    );
+    expect(currencyOf(source, mappingFor(source))).toBe('EUR');
+  });
+  it('speaks for the statement once more than half of its lines are filled, blank ones aside', () => {
+    const named = (...rows: string[][]) => {
+      const table = [['Date', 'Description', 'Amount', 'Currency'], ...rows];
+      const source: Source = { kind: 'pdf', fileName: 'x', table, currency: 'GBP' };
+      return currencyOf(source, mappingFor(source));
+    };
+    const bakery = ['2026-11-02', 'Bakery', '-4.20', 'EUR'];
+    const market = ['2026-11-03', 'Market', '-18.00', ''];
+    expect(named(bakery, market)).toBe('GBP');
+    expect(named(bakery, market, ['2026-11-04', 'Cinema', '-9.00', 'EUR'])).toBe('EUR');
+    expect(named(bakery, ['', '', '', ''], [' ', ' ', ' ', ' '])).toBe('EUR');
+  });
+  it('says nothing where it holds a dash or a word instead of a code', () => {
+    const { currency, rows } = read(['2026-11-02,Bakery,-4.20,-', '2026-11-03,Market,-18.00,-']);
+    expect(currency).toBeUndefined();
+    expect(rows.map((r) => [r.otherCurrency, r.include])).toEqual([
+      [undefined, true],
+      [undefined, true],
+    ]);
+  });
+  it('is held against the account the statement goes into', () => {
+    const source = sourceFromCSV(
+      ['Date,Description,Amount,Currency', ...euros, '2026-11-04,Cinema,-9.00,USD'].join('\n'),
+      'x',
+    );
+    const d = data({ accounts: [spending, wallet] });
+    const others = (accountId: string) =>
+      buildReview(d, accountId, readStatement(source, mappingFor(source), 'EUR')).map(
+        (r) => r.otherCurrency,
+      );
+    expect(others('eur')).toEqual([undefined, undefined, 'USD']);
+    expect(others('cur')).toEqual(['EUR', 'EUR', undefined]);
+    // An account that is not there yet has no currency to differ from.
+    expect(others('new')).toEqual([undefined, undefined, undefined]);
+  });
+  it('still names another currency when the balance holds and every row agrees on it', () => {
+    const source = sourceFromCSV(
+      [
+        'Date,Description,Amount,Balance,Currency',
+        '2026-11-02,Bakery,-4.20,95.80,EUR',
+        '2026-11-03,Market,-18.00,77.80,EUR',
+      ].join('\n'),
+      'x',
+    );
+    const statement = readStatement(source, mappingFor(source), 'USD');
+    expect(statement.reconciliation).toMatchObject({ checked: 1, mismatched: [] });
+    const rows = buildReview(data({ accounts: [savings, spending] }), 'cur', statement);
+    expect(rows.map((r) => [r.otherCurrency, r.include])).toEqual([
+      ['EUR', false],
+      ['EUR', false],
+    ]);
   });
   it('leaves out the rows that are not in the account’s currency, and counts them', () => {
     const { rows } = read([...euros, '2026-11-04,Cinema,-9.00,USD']);
