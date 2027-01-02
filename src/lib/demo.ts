@@ -16,6 +16,16 @@ import { paydays } from './calc/cycle';
 const EUR_RATE = '1.1612';
 const SALARY = 3_100_00;
 
+/** True while nothing has been set up or entered, so the demo takes no one's work away. */
+export function untouched(d: LedgerData): boolean {
+  return (
+    !d.settings.onboarded &&
+    !d.salary &&
+    !d.target &&
+    [d.accounts, d.txns, d.recurring, d.budgets, d.imports].every((list) => !list.length)
+  );
+}
+
 export function buildDemo(today: ISODate): LedgerData {
   const rnd = seeded(7311);
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length)]!;

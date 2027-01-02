@@ -2,12 +2,18 @@
 import { backupFileName, backupJSON } from './backup';
 import { toast } from './bus';
 import { today } from './dates';
-import { buildDemo } from './demo';
+import { buildDemo, untouched } from './demo';
 import { browserPersistence } from './store/persist';
 import { apply, flushSync, getState, start } from './store/store';
 import { replaceAll } from './store/ops';
 
 let booted: Promise<void> | null = null;
+let kept = false;
+
+/** True when a link to the demo was opened over someone's own data, which was left as it is. */
+export function demoDeclined(): boolean {
+  return kept;
+}
 
 export function boot(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
@@ -22,7 +28,8 @@ export function boot(): Promise<void> {
     const params = new URLSearchParams(location.search);
     if (params.get('demo') === '1') {
       const d = getState();
-      if (!d.txns.length || d.settings.demo) apply(replaceAll(buildDemo(today())));
+      if (d.settings.demo || untouched(d)) apply(replaceAll(buildDemo(today())));
+      else kept = true;
       params.delete('demo');
       const q = params.toString();
       history.replaceState(

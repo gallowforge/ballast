@@ -3,7 +3,8 @@ import { sanitize } from '../backup';
 import { cycleSummary } from '../calc/cycle';
 import { runway } from '../calc/runway';
 import { insights } from '../calc/insights';
-import { buildDemo } from '../demo';
+import { emptyData } from '../defaults';
+import { buildDemo, untouched } from '../demo';
 import { catchUp } from '../store/ops';
 import { balance } from '../ledger';
 
@@ -44,6 +45,15 @@ describe('demo data', () => {
     const ids = new Set(d.categories.map((c) => c.id));
     expect(d.txns.every((t) => !t.categoryId || ids.has(t.categoryId))).toBe(true);
     expect(d.recurring.some((r) => r.name === "Fern's plant food")).toBe(true);
+  });
+  it('may only take the place of a ledger nobody has touched', () => {
+    const empty = emptyData('EUR');
+    expect(untouched(empty)).toBe(true);
+    const full = buildDemo('2026-11-18');
+    // Setup alone makes no transaction, and is work all the same.
+    expect(untouched({ ...empty, settings: { ...empty.settings, onboarded: true } })).toBe(false);
+    for (const part of ['accounts', 'txns', 'recurring', 'budgets', 'salary', 'target'] as const)
+      expect(untouched({ ...empty, [part]: full[part] })).toBe(false);
   });
   it('is the same every time for a given day', () => {
     expect(buildDemo('2026-11-08')).toEqual(buildDemo('2026-11-08'));

@@ -6,6 +6,7 @@ import { typedRate } from '@/lib/money/fx';
 import { CATEGORY_ICONS } from '@/lib/icons';
 import { balances } from '@/lib/ledger';
 import { mergeData, parseBackup, transactionsCSV } from '@/lib/backup';
+import { untouched } from '@/lib/demo';
 import type { Account, AccountRole, Category, LedgerData } from '@/lib/model';
 import {
   addAccount,
@@ -461,7 +462,7 @@ export default function SettingsScreen() {
             <span class="text-muted">
               You are viewing demo data. Delete everything above to start your own.
             </span>
-          ) : !data.txns.length ? (
+          ) : untouched(data) ? (
             <button type="button" class="btn btn-ghost btn-sm" onClick={loadDemo}>
               <Icon name="sparkle" size={16} /> Load demo data
             </button>

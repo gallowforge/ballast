@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { openTxn, toast } from '@/lib/bus';
-import { exportBackup } from '@/lib/client';
+import { demoDeclined, exportBackup } from '@/lib/client';
 import { catchUp } from '@/lib/store/ops';
 import { apply, failedSaves, getState, isReady } from '@/lib/store/store';
 import { url } from '@/lib/site';
@@ -23,6 +23,11 @@ export default function Shell() {
     document.addEventListener('astro:after-swap', mark);
     return () => document.removeEventListener('astro:after-swap', mark);
   }, [books]);
+
+  useEffect(() => {
+    if (ready && demoDeclined())
+      toast('The demo was not opened: this browser holds your own data, and it stays as it is.');
+  }, [ready]);
 
   // A change that did not reach the device is said at once and for as long as it is true.
   const failed = failedSaves();
