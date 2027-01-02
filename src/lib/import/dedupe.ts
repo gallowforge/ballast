@@ -1,19 +1,42 @@
 import { diffDays, type ISODate } from '../dates';
 import { effectOn } from '../ledger';
 import type { LedgerData, Txn } from '../model';
+import { plain } from '../text';
 
-/** A stable key for one statement line in one account. */
+/**
+ * A stable key for one statement line in one account: its day, its amount, and the letters and
+ * digits of its text in any script, without case or accents.
+ */
 export function fingerprint(
   accountId: string,
   date: ISODate,
   amount: number,
   description: string,
 ): string {
-  const text = description
+  const text = plain(description)
     .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}]/gu, '')
     .slice(0, 40);
   return `${accountId}|${date}|${amount}|${text}`;
+}
+
+/**
+ * The keys of lines already imported. Earlier versions kept only A to Z and digits, so a line with
+ * other letters is given its present key as well, from the text the transaction still holds.
+ */
+function knownKeys(txns: readonly Txn[]): Set<string> {
+  const known = new Set<string>();
+  const other: string[] = [];
+  for (const t of txns) {
+    if (!t.fingerprint) continue;
+    known.add(t.fingerprint);
+    const text = t.note ?? t.payee;
+    if (!/\P{ASCII}/u.test(text)) continue;
+    const [account = '', date = '', amount] = t.fingerprint.split('|');
+    other.push(fingerprint(account, date, Number(amount), text));
+  }
+  for (const k of withOccurrence(other)) known.add(k);
+  return known;
 }
 
 /** Numbers repeats inside one batch (two identical coffees on one day are both real). */
@@ -43,7 +66,7 @@ export function findDuplicates(
   accountId: string,
   rows: readonly { date: ISODate; amount: number; fingerprint: string }[],
 ): Duplicate[] {
-  const known = new Set(data.txns.filter((t) => t.fingerprint).map((t) => t.fingerprint!));
+  const known = knownKeys(data.txns);
   const candidates = data.txns.filter(
     (t) => !t.fingerprint && (t.accountId === accountId || t.toAccountId === accountId),
   );

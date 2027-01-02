@@ -89,6 +89,16 @@ describe('writing CSV, at the edges', () => {
 
 describe('duplicates, at the edges', () => {
   it('keeps forty letters and digits of a description', () => {
+    expect(fingerprint('acc', '2026-11-01', -500, '東京ガス 2026')).toBe(
+      'acc|2026-11-01|-500|東京ガス2026',
+    );
+    expect(fingerprint('acc', '2026-11-01', -500, 'مطعم البحر')).not.toBe(
+      fingerprint('acc', '2026-11-01', -500, 'مطعم النور'),
+    );
+    // One bank prints the accent in its PDF and leaves it out of its CSV.
+    expect(fingerprint('acc', '2026-11-01', -500, 'Café Zoë')).toBe(
+      fingerprint('acc', '2026-11-01', -500, 'CAFE ZOE'),
+    );
     expect(fingerprint('acc', '2026-11-01', -500, `${'A'.repeat(39)} B-C`)).toBe(
       `acc|2026-11-01|-500|${'A'.repeat(39)}B`,
     );

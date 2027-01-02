@@ -17,6 +17,32 @@ import { data, savings, spending, txn } from './fixtures';
 const csv = readFileSync('tests/fixtures/sample-statement.csv', 'utf8');
 const expected = JSON.parse(readFileSync('tests/fixtures/sample-statement.json', 'utf8'));
 
+describe('lines in a script other than Latin', () => {
+  // As they were stored before letters of every script counted: nothing left of the name.
+  const old = txn({
+    id: 'old',
+    date: '2026-11-02',
+    amount: 4_250,
+    payee: 'مطعم البحر',
+    source: 'import',
+    fingerprint: 'cur|2026-11-02|-4250|#1',
+  });
+  const d = data({ accounts: [savings, spending], txns: [old] });
+  const line = (description: string) => ({
+    date: '2026-11-02',
+    amount: -4_250,
+    fingerprint: withOccurrence([fingerprint('cur', '2026-11-02', -4_250, description)])[0]!,
+  });
+  it('are found again when they were imported by an earlier version', () => {
+    expect(findDuplicates(d, 'cur', [line('مطعم البحر')])).toEqual([{ exact: true }]);
+    const noted = { ...d, txns: [{ ...old, payee: 'Fish place', note: 'مطعم البحر' }] };
+    expect(findDuplicates(noted, 'cur', [line('مطعم البحر')])).toEqual([{ exact: true }]);
+  });
+  it('are not taken for another payee with the same date and amount', () => {
+    expect(findDuplicates(d, 'cur', [line('مطعم النور')])).toEqual([{ exact: false }]);
+  });
+});
+
 describe('what a statement says about itself', () => {
   it('reads every statement the same way, whatever bank its banner names', () => {
     const plain = sourceFromCSV(csv, 'sample-statement.csv');

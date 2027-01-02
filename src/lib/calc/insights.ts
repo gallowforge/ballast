@@ -11,6 +11,7 @@ import {
 import { divide, formatMoney, type Minor } from '../money/money';
 import type { LedgerData, Recurring, Txn, Unit } from '../model';
 import { categoryMap, toBase } from '../ledger';
+import { plain } from '../text';
 import { budgetStates } from './budgets';
 import { monthlyEquivalent, yearlyEquivalent } from './recurring';
 import { byCategory, byWeekday, income, median, spending } from './stats';
@@ -42,12 +43,13 @@ export interface RecurringSuggestion {
   previous?: Minor;
 }
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** A payee's letters, in any script; with its digits too when it has hardly any letters ("O2"). */
+function norm(s: string): string {
+  const text = plain(s);
+  const words = (drop: RegExp) => text.replace(drop, ' ').replace(/\s+/g, ' ').trim();
+  const letters = words(/[^\p{L}\p{M}\s]/gu);
+  return letters.length < 2 ? words(/[^\p{L}\p{M}\p{N}\s]/gu) : letters;
+}
 
 /** True when a recurring item already covers this payee and amount. */
 function tracked(recurring: Recurring[], payee: string, amount: Minor): boolean {

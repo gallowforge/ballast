@@ -18,6 +18,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **A rule learned from a very short or masked name matched almost everything.** "O2" became the rule `O`. Rules now match whole words (anywhere in scripts written without spaces), and a single letter or a masked card number makes no rule.
 - **Merchants were found inside other words.** A transfer to Fernando was Eating out, anything in the United Arab Emirates was Travel, every shop paid through Google Pay a subscription. The names now stand on their own.
 - **Card numbers printed in groups** (`4111 XXXX XXXX 1234`) and terminal codes (`TERMINAL 00123`) stayed in the payee.
+- **Payees in scripts other than Latin.** Two different ones with the same date and amount were taken for the same statement line, and the second was left out as "imported before". Their repeating payments, and those of a name like "O2", were never noticed. Statements imported with an earlier version are still recognised.
 
 ## 1.3.1 (2026-12-24)
 

@@ -91,6 +91,22 @@ describe('repeating payments', () => {
       last: '2026-10-15',
     });
   });
+  it.each(['مطعم البحر', 'Вкусно и точка', '東京ガス', 'O2', 'Électricité'])(
+    'spots one named %s',
+    (payee) => {
+      const d = data({ accounts: [cur], txns: monthly(payee, [3_000, 3_000, 3_000, 3_000]) });
+      expect(detectRecurring(d, '2026-10-08')).toMatchObject([{ payee, unit: 'month', count: 4 }]);
+      const item = rec({ name: payee, amount: 3_000, startOn: '2026-07-01' });
+      expect(detectRecurring({ ...d, recurring: [item] }, '2026-10-08')).toEqual([]);
+    },
+  );
+  it('keeps two payees in another script apart', () => {
+    const d = data({
+      accounts: [cur],
+      txns: [...monthly('東京ガス', [3_000, 3_000]), ...monthly('大阪ガス', [3_000, 3_000], 2)],
+    });
+    expect(detectRecurring(d, '2026-08-08')).toEqual([]);
+  });
   it('ignores places you simply visit often', () => {
     const visits = ['2026-10-01', '2026-10-03', '2026-10-20', '2026-10-21', '2026-11-05'].map(
       (date) => txn({ date, amount: 1_500, payee: 'Starbucks' }),
