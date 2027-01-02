@@ -17,6 +17,8 @@ export default defineConfig({
     reducedMotion: 'reduce',
     // A first visit takes its main currency from the browser language; pin it for every run.
     locale: 'en-US',
+    // The same for the clock, which open() in tests/e2e/helpers.ts sets.
+    timezoneId: 'UTC',
     ...(process.env.PW_CHROMIUM_PATH
       ? { launchOptions: { executablePath: process.env.PW_CHROMIUM_PATH } }
       : {}),

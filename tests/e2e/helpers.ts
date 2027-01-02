@@ -5,7 +5,16 @@ export async function hydrated(page: Page) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0, { timeout: 15_000 });
 }
 
+// The day the tests take place on: the middle of a month, late in the morning.
+const NOW = new Date('2026-11-18T10:30:00Z');
+const started = new WeakSet<Page>();
+
 export async function open(page: Page, path: string) {
+  // Set once: time goes on from there, through every page the test opens.
+  if (!started.has(page)) {
+    started.add(page);
+    await page.clock.install({ time: NOW });
+  }
   await page.goto(path);
   await hydrated(page);
 }
@@ -13,9 +22,7 @@ export async function open(page: Page, path: string) {
 /** Loads the made-up demo data and lands on Home. */
 export async function demo(page: Page, path = 'home/') {
   await open(page, 'home/?demo=1');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    /Good (morning|afternoon|evening)/,
-  );
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Good morning');
   if (path !== 'home/') await open(page, path);
 }
 
