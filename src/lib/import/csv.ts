@@ -88,6 +88,11 @@ function quote(v: string | number): string {
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
+/** Text for a cell. A spreadsheet takes one that begins like a formula for one: an apostrophe first. */
+export function textCell(s: string): string {
+  return /^\s*[=+\-@]/.test(s) ? `'${s}` : s;
+}
+
 /** Writes rows as CSV with CRLF line ends, quoting only where needed. */
 export function toCSV(rows: readonly (readonly (string | number)[])[]): string {
   return rows.map((r) => r.map(quote).join(',')).join('\r\n') + '\r\n';

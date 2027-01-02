@@ -260,10 +260,10 @@ describe('backups', () => {
       payee: 'New',
       source: 'manual',
     })(d);
-    const merged = mergeData(d, other);
+    const merged = mergeData(d, other)!;
     expect(merged.txns).toHaveLength(2);
-    expect(mergeData(merged, other).txns).toHaveLength(2);
-    expect(mergeData(emptyData(), d).target).toEqual(d.target);
+    expect(mergeData(merged, other)!.txns).toHaveLength(2);
+    expect(mergeData(emptyData(), d)!.target).toEqual(d.target);
   });
 
   it('skips imported lines already present under another id', () => {
@@ -275,9 +275,25 @@ describe('backups', () => {
       ...full(),
       txns: [txn({ id: 'b', date: '2026-11-01', amount: 1, fingerprint: 'fp#1' })],
     };
-    expect(mergeData(d, incoming).txns.map((t) => t.id)).toEqual(['a']);
+    expect(mergeData(d, incoming)!.txns.map((t) => t.id)).toEqual(['a']);
   });
 
+  it('does not merge a backup kept in another main currency', () => {
+    // Its values and rates are in euros and would be added up as dollars.
+    expect(mergeData(full(), emptyData('EUR'))).toBeNull();
+  });
+  it('exports text that looks like a formula as text, and amounts as amounts', () => {
+    const d = data({
+      accounts: [{ ...spending, name: '+Current' }],
+      txns: [
+        txn({ id: 'a', date: '2026-11-02', payee: '=1+1', note: '@home', amount: 4_250 }),
+        txn({ id: 'b', date: '2026-11-03', payee: ' -5 off', note: 'a = b', amount: 100 }),
+      ],
+    });
+    const rows = parseCSV(transactionsCSV(d));
+    expect(rows[1]).toMatchObject({ 2: "'+Current", 4: "'=1+1", 6: '-42.50', 9: "'@home" });
+    expect(rows[2]).toMatchObject({ 4: "' -5 off", 9: 'a = b' });
+  });
   it('exports transactions as a spreadsheet-friendly CSV', () => {
     const rows = parseCSV(transactionsCSV(full()));
     expect(rows[0]).toEqual([

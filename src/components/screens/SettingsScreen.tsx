@@ -76,6 +76,12 @@ export default function SettingsScreen() {
     return () => window.removeEventListener('beforeinstallprompt', on);
   }, []);
 
+  // A backup in another main currency can take the place of what is here, not join it.
+  const otherBase =
+    restore && restore.data.settings.base !== data.settings.base
+      ? restore.data.settings.base
+      : undefined;
+
   if (!ready) return <Skeleton class="h-[40rem] rounded-md" />;
   const base = data.settings.base;
   // The rate form's currency: the one picked, else the first that is not the main currency.
@@ -537,12 +543,12 @@ export default function SettingsScreen() {
             <button type="button" class="btn btn-ghost mr-auto" onClick={() => setRestore(null)}>
               Cancel
             </button>
-            {data.txns.length > 0 && (
+            {data.txns.length > 0 && !otherBase && (
               <button
                 type="button"
                 class="btn btn-soft"
                 onClick={() => {
-                  apply(replaceAll(mergeData(data, restore!.data)), 'Merge backup');
+                  apply(replaceAll(mergeData(data, restore!.data)!), 'Merge backup');
                   setRestore(null);
                   toast({
                     message: 'Backup merged in',
@@ -581,7 +587,9 @@ export default function SettingsScreen() {
       >
         <p class="text-muted">
           {data.txns.length
-            ? 'Replace swaps your current data for the backup. Add keeps what is here and brings in anything new from the backup.'
+            ? otherBase
+              ? `Replace swaps your current data for the backup. The two cannot be added together: the main currency of the backup is ${otherBase}, and here it is ${data.settings.base}.`
+              : 'Replace swaps your current data for the backup. Add keeps what is here and brings in anything new from the backup.'
             : 'The backup becomes your data on this device.'}
         </p>
       </Sheet>

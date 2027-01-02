@@ -32,6 +32,8 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **A statement's currency column was read and then ignored.** Rows in euros and dollars came in as amounts of one account. A column that names one currency now sets the statement's. Rows in another currency than the account's are marked and left unticked, unless one running balance holds across them. An "Account currency" after another "currency" on the page is found too.
 - **A newer copy could lose to an older one.** When the browser's database failed for a while, changes went to local storage, and the next visit read the older database without looking there. Both are now read and the newest wins, a lost connection is opened again, and a visit that could not read the database never writes over it.
 - **A save that failed was silent.** A message now says that the last changes are not on this device, offers a backup, and goes away when a save succeeds.
+- **A backup kept in another main currency could be added to what was here**, and its euros were then counted as dollars. Such a backup can now only replace.
+- **Text in the CSV export** that begins with `=`, `+`, `-` or `@` now starts with an apostrophe, so a spreadsheet keeps it as text. Amounts are as before.
 
 ## 1.3.1 (2026-12-24)
 

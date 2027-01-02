@@ -4,7 +4,7 @@ import { isCurrency } from './money/currency';
 import { formatMinor } from './money/money';
 import { currency } from './money/currency';
 import { isRate } from './money/fx';
-import { toCSV } from './import/csv';
+import { textCell, toCSV } from './import/csv';
 import { SCHEMA_VERSION, type AccountRole, type LedgerData, type Txn } from './model';
 
 export const BACKUP_APP = 'ballast';
@@ -325,8 +325,12 @@ export function parseBackup(text: string): BackupResult {
   };
 }
 
-/** Adds everything from `incoming` that is not already here (matched by id). */
-export function mergeData(current: LedgerData, incoming: LedgerData): LedgerData {
+/**
+ * Adds everything from `incoming` that is not already here (matched by id). Null when the two have
+ * different main currencies: every value and rate in a backup is in its own.
+ */
+export function mergeData(current: LedgerData, incoming: LedgerData): LedgerData | null {
+  if (current.settings.base !== incoming.settings.base) return null;
   const union = <T>(a: T[], b: T[], key: (x: T) => string) => {
     const seen = new Set(a.map(key));
     return [...a, ...b.filter((x) => !seen.has(key(x)))];
@@ -379,14 +383,14 @@ export function transactionsCSV(data: LedgerData): string {
     rows.push([
       t.date,
       t.kind,
-      acct?.name ?? '',
-      t.toAccountId ? (accounts.get(t.toAccountId)?.name ?? '') : '',
-      t.payee,
-      t.categoryId ? (cats.get(t.categoryId) ?? '') : '',
+      textCell(acct?.name ?? ''),
+      textCell((t.toAccountId && accounts.get(t.toAccountId)?.name) || ''),
+      textCell(t.payee),
+      textCell((t.categoryId && cats.get(t.categoryId)) || ''),
       formatMinor(sign * t.amount, currency(cur).exp, { group: false }).replace('−', '-'),
       cur,
       formatMinor(sign * t.base, baseExp, { group: false }).replace('−', '-'),
-      t.note ?? '',
+      textCell(t.note ?? ''),
     ]);
   }
   return toCSV(rows);
