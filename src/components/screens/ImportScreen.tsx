@@ -397,8 +397,8 @@ export default function ImportScreen() {
                 page connect to no other site.
               </li>
               <li>
-                Every row is checked against the statement's running balance, and a line that cannot
-                be read is listed, so nothing is missed silently.
+                Every row is checked against the statement's running balance, and a row that cannot
+                be read is listed.
               </li>
               <li>Import the same statement twice and nothing is added twice.</li>
               <li>Every import can be undone in one tap.</li>

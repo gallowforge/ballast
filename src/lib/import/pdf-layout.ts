@@ -1,4 +1,5 @@
 import { roleFor, type Role } from './detect';
+import { namesBalance } from './statement';
 import { looksLikeAmount, looksLikeDate } from './values';
 
 /** A run of text on a PDF page, top-left origin, in PDF points. */
@@ -125,7 +126,9 @@ function placeFigures(
 /**
  * Rebuilds the transaction table from a statement's lines. With a header row, cells are placed
  * by their position under each heading: numbers by right edge (amounts are right-aligned), on
- * whichever side of the date their headings stand, dates by order, text into the description. Lines without a date continue the row above.
+ * whichever side of the date their headings stand, dates by order, text into the description. Lines
+ * without a date continue the row above; one with a figure of its own under a money heading is kept
+ * apart, so that the parser can say it was left out.
  */
 export function linesToTable(lines: readonly Line[]): string[][] | null {
   let headerIdx = -1;
@@ -171,6 +174,8 @@ export function linesToTable(lines: readonly Line[]): string[][] | null {
   };
 
   let row: string[] | null = null;
+  /** The line above is part of the transactions. */
+  let within = false;
   let lastY = 0;
   let lastPage = -1;
   for (const line of lines.slice(headerIdx + 1)) {
@@ -216,20 +221,20 @@ export function linesToTable(lines: readonly Line[]): string[][] | null {
         cells[curIdx] = cell.text;
       else cells[descIdx] = `${cells[descIdx]} ${cell.text}`.trim();
     }
+    const desc = cells[descIdx]!;
+    const near = line.page === lastPage && line.y - lastY < line.h * 2.6;
     if (dates.length) {
       row = cells;
+      within = true;
       out.push(row);
-    } else if (
-      row &&
-      numbers === 0 &&
-      cells[descIdx] &&
-      line.page === lastPage &&
-      line.y - lastY < line.h * 2.6
-    ) {
-      row[descIdx] = `${row[descIdx]} ${cells[descIdx]}`.trim();
-    } else if (numbers > 0 || cells[descIdx]) {
+    } else if (row && numbers === 0 && desc && near) {
+      row[descIdx] = `${row[descIdx]} ${desc}`.trim();
+    } else if (numbers > 0 || desc) {
+      // A transaction whose date is missing or cannot be read stands right under the others.
+      const undated: boolean = within && near && numbers > 0 && !!desc && !namesBalance(desc);
       // Opening and closing balance lines keep their place so the parser can read them.
-      if (/balance|brought|carried/i.test(text)) out.push(cells);
+      if (undated || /balance|brought|carried/i.test(text)) out.push(cells);
+      within = undated || (within && near && numbers === 0);
       row = null;
     }
     lastY = line.y;

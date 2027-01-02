@@ -126,6 +126,26 @@ describe('PDF layout', () => {
   });
 });
 
+describe('a PDF with a line that has no date', () => {
+  it('is not said to match in full, and the line is listed', () => {
+    const row = (y: number, ...cells: [string, number][]) => cells.map(([s, x]) => item(s, x, y));
+    const source = sourceFromPdf(
+      [
+        ...row(20, ['Date', 40], ['Description', 120], ['Debit', 300], ['Balance', 430]),
+        ...row(40, ['02/11/2026', 40], ['Opening balance', 120], ['100.00', 435]),
+        ...row(54, ['03/11/2026', 40], ['COFFEE', 120], ['3.50', 305], ['96.50', 440]),
+        ...row(68, ['RENT', 120], ['50.00', 300], ['46.50', 440]),
+      ],
+      'x.pdf',
+    )!;
+    const s = parseStatement(source.table, detectMapping(source.table), { exp: 2 });
+    expect(s.rows.map((r) => r.description)).toEqual(['COFFEE']);
+    expect(s.skipped).toEqual([{ line: 4, reason: 'No date' }]);
+    expect(s.reconciliation).toMatchObject({ checked: 1, matched: 1, unread: [4] });
+    expect(isSound(s.reconciliation)).toBe(false);
+  });
+});
+
 describe('the sample statement PDF, end to end', () => {
   it('reads every row and reconciles every running balance', async () => {
     const { items, pages } = await extractItems(lib, file('sample-statement.pdf'));

@@ -561,6 +561,14 @@ describe('whether everything was read', () => {
     );
     expect(quiet).toMatchObject({ unread: [], sound: true });
   });
+  it('does not mind a last line that only says the balance again', () => {
+    expect(sound(COFFEE, ['', 'Saldo', '', '', '96.500'])).toMatchObject({
+      unread: [],
+      sound: true,
+    });
+    expect(sound(COFFEE, ['', 'Saldo', '', '', '96.400'])).toMatchObject({ unread: [4] });
+    expect(sound(COFFEE, ['', 'Rent', '50.0.00', '', '96.500'])).toMatchObject({ unread: [4] });
+  });
   it('is not when the stated closing balance is another one', () => {
     expect(sound(COFFEE, ['30/11/2026', 'Closing balance', '', '', '46.500'])).toEqual({
       unread: [],

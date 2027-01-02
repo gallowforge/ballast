@@ -86,6 +86,9 @@ const isOpening = { said: saying(OPENING), first: saying(OPENING, 'start') };
 const isClosing = { said: saying(CLOSING), first: saying(CLOSING, 'start') };
 const isCarried = saying(CARRIED_WORDS, 'alone');
 const isTotal = saying(TOTAL_WORDS, 'start');
+/** Whether a line's description names a balance: opening, closing or carried to the next page. */
+export const namesBalance = (desc: string) =>
+  isOpening.said(desc) || isClosing.said(desc) || isCarried(desc);
 const OUT = new Set(phrases(OUT_WORDS));
 const IN = new Set(phrases(IN_WORDS));
 const CREDIT_WORDS =
@@ -192,7 +195,12 @@ export function parseStatement(
       const prev = rows[rows.length - 1];
       const onlyText =
         desc && [c.debit, c.credit, c.amount, c.balance].every((i) => !amt(cell(r, i)));
-      const holds = holdsMoney(r);
+      // A last line that only says the balance again ("Saldo 96.50") leaves nothing out.
+      const again =
+        bal !== undefined &&
+        bal === prev?.balance &&
+        [c.debit, c.credit, c.amount].every((i) => !cell(r, i));
+      const holds = !again && holdsMoney(r);
       if (prev && onlyText && !holds) prev.description = `${prev.description} ${desc}`.trim();
       else {
         skipped.push({ line, reason: 'No date' });

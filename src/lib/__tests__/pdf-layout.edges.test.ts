@@ -238,6 +238,36 @@ describe('lines under the header', () => {
     );
     expect(t).toEqual([HEAD, ROW('A')]);
   });
+  it('stand apart when they hold text and a figure right under a transaction', () => {
+    const line = (y: number, text: string, more: Partial<TextItem> = {}) => [
+      item(text, 120, y, more),
+      right('5.00', 325, y, more),
+    ];
+    const APART = (text: string) => ['', text, '5.00', '', ''];
+    expect(table(...head(), ...dated(40, 'A'), ...line(50, 'B'), ...line(60, 'C'))).toEqual([
+      HEAD,
+      ROW('A'),
+      APART('B'),
+      APART('C'),
+    ]);
+    // A date that is none is text, and text between two of them does not part them.
+    expect(
+      table(
+        ...head(),
+        ...dated(40, 'A'),
+        item('31/02/2026', 40, 50),
+        ...line(50, 'B'),
+        item('more of B', 120, 60),
+        ...line(70, 'C'),
+      ),
+    ).toEqual([HEAD, ROW('A'), APART('31/02/2026 B'), APART('C')]);
+    // Figures further down, on another page or above the first transaction are not transactions.
+    for (const other of [line(100, 'Limit'), line(50, 'Limit', { page: 2 }), line(30, 'Limit')])
+      expect(table(...head(), ...dated(40, 'A'), ...other)).toEqual([HEAD, ROW('A')]);
+    // Nor is the balance carried to the next page, in any language.
+    for (const text of ['Übertrag', 'Alter Kontostand', 'Nouveau solde'])
+      expect(table(...head(), ...dated(40, 'A'), ...line(50, text))).toEqual([HEAD, ROW('A')]);
+  });
   it('keep their place when they state a balance', () => {
     const t = table(
       ...head(),
