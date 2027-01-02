@@ -2,6 +2,7 @@ import type { ISODate } from '../dates';
 import type { Mapping } from './detect';
 import { detectDecimal, parseAmount, parseDate } from './values';
 import {
+  CARRIED_WORDS,
   CLOSING_WORDS,
   IN_WORDS,
   OPENING_WORDS,
@@ -49,21 +50,27 @@ export interface ParsedStatement {
   descending: boolean;
 }
 
+/** Where a phrase has to stand in the text to count. */
+type Where = 'anywhere' | 'start' | 'alone';
+
 /** A test for any of the phrases, as whole words where the script has word breaks. */
-function saying(list: string, anywhere = true): (text: string) => boolean {
+function saying(list: string, where: Where = 'anywhere'): (text: string) => boolean {
   const body = phrases(list)
     .map((p) => p.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&'))
     .join('|');
   const re = new RegExp(
-    `${anywhere ? '(?<![\\p{L}\\p{N}])' : '^\\s*'}(?:${body})(?![\\p{L}\\p{N}])`,
+    `${where === 'anywhere' ? '(?<![\\p{L}\\p{N}])' : '^\\s*'}(?:${body})(?![\\p{L}\\p{N}])${where === 'alone' ? '\\s*$' : ''}`,
     'u',
   );
   return (text) => re.test(fold(text));
 }
 
-const isOpening = saying(`${OPENING_WORDS}|b/f`);
-const isClosing = saying(`${CLOSING_WORDS}|c/f`);
-const isTotal = saying(TOTAL_WORDS, false);
+const OPENING = `${OPENING_WORDS}|b/f`;
+const CLOSING = `${CLOSING_WORDS}|c/f`;
+const isOpening = { said: saying(OPENING), first: saying(OPENING, 'start') };
+const isClosing = { said: saying(CLOSING), first: saying(CLOSING, 'start') };
+const isCarried = saying(CARRIED_WORDS, 'alone');
+const isTotal = saying(TOTAL_WORDS, 'start');
 const OUT = new Set(phrases(OUT_WORDS));
 const IN = new Set(phrases(IN_WORDS));
 const CREDIT_WORDS =
@@ -122,11 +129,21 @@ export function parseStatement(
     const bal = amt(cell(r, c.balance))?.minor;
     const date = parseDate(cell(r, c.date), mapping.dateOrder);
 
-    if (isOpening(desc) || (!date && isOpening(text))) {
+    // A line that states a balance moves no money. One that does is a transaction whose text
+    // holds the phrase ("Refund of closing balance"), unless it opens with the phrase and only
+    // repeats the balance as its amount.
+    const own = [c.debit, c.credit, c.amount].map((i) => amt(cell(r, i))?.minor).find(Boolean);
+    const states = (is: typeof isOpening) =>
+      date
+        ? is.said(desc) &&
+          (!own || (is.first(desc) && (bal === undefined || Math.abs(own) === Math.abs(bal))))
+        : is.said(text);
+
+    if (states(isOpening) || (!own && bal !== undefined && isCarried(desc))) {
       opening = bal ?? amt(cell(r, c.amount))?.minor ?? amt(cell(r, c.credit))?.minor ?? opening;
       return;
     }
-    if (isClosing(desc) || (!date && isClosing(text))) {
+    if (states(isClosing)) {
       closing = bal ?? amt(cell(r, c.amount))?.minor ?? closing;
       return;
     }

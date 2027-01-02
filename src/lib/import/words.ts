@@ -255,8 +255,8 @@ export const IN_WORDS = `c|cr|credit|deposit|in
 
 /** The line that states the balance before the first transaction. */
 export const OPENING_WORDS = `opening balance|balance brought forward|brought forward|previous balance|balance b/fwd|start balance|beginning balance
-  anfangssaldo|alter kontostand|alter saldo|saldovortrag|ubertrag
-  solde precedent|ancien solde|solde initial|solde anterieur|report
+  anfangssaldo|alter kontostand|alter saldo|saldovortrag
+  solde precedent|ancien solde|solde initial|solde anterieur
   saldo anterior|saldo inicial
   saldo iniziale|saldo precedente
   beginsaldo|vorig saldo
@@ -269,6 +269,9 @@ export const OPENING_WORDS = `opening balance|balance brought forward|brought fo
   期初余额|期初餘額|上期余额|上期餘額|承前页|承前頁
   前月繰越|繰越残高|前回残高
   전월이월|이월잔액`;
+
+/** Opening lines named by one everyday word, which mean a balance only when they stand alone. */
+export const CARRIED_WORDS = `ubertrag|report`;
 
 /** The line that states the balance after the last transaction. */
 export const CLOSING_WORDS = `closing balance|balance carried forward|carried forward|ending balance|end balance

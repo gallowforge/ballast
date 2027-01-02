@@ -219,6 +219,50 @@ describe('lines that are not transactions', () => {
     expect(none.reconciliation.opening).toBeUndefined();
     expect(none.reconciliation.closing).toBeUndefined();
   });
+  it('keeps a transaction whose text holds one of the phrases', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Opening balance', '', '', '100.000'],
+      ['02/11/2026', 'EXPERIAN CREDIT REPORT', '10.000', '', '90.000'],
+      ['03/11/2026', 'ANNUAL REPORT FEE', '5.000', '', '85.000'],
+      ['04/11/2026', 'Übertrag auf Sparkonto', '20.000', '', '65.000'],
+      ['05/11/2026', 'Fee for balance brought forward', '1.000', '', '64.000'],
+      ['06/11/2026', 'Opening balance adjustment', '', '4.000', '68.000'],
+      ['07/11/2026', 'Refund of closing balance', '', '2.000', '70.000'],
+      ['30/11/2026', 'Closing balance', '', '', '70.000'],
+    ]);
+    expect(amounts(s)).toEqual([-10_000, -5_000, -20_000, -1_000, 4_000, 2_000]);
+    expect(s.skipped).toEqual([]);
+    expect(s.reconciliation).toMatchObject({
+      checked: 6,
+      matched: 6,
+      opening: 100_000,
+      closing: 70_000,
+    });
+  });
+  it('keeps it without a balance column too', () => {
+    const s = read(
+      ['date', 'description', 'amount'],
+      [
+        ['02/11/2026', 'EXPERIAN CREDIT REPORT', '-10.000'],
+        ['03/11/2026', 'Refund of closing balance', '2.000'],
+      ],
+    );
+    expect(amounts(s)).toEqual([-10_000, 2_000]);
+    expect(s.reconciliation.opening).toBeUndefined();
+    expect(s.reconciliation.closing).toBeUndefined();
+  });
+  it('reads a carried balance named by one everyday word only when that is the whole line', () => {
+    const s = read(DDCB, [
+      ['01/11/2026', 'Report', '', '', '100.000'],
+      ['02/11/2026', 'CARTE ACHAT', '1.000', '', '99.000'],
+      ['', 'RATING REPORT', '', '', ''],
+    ]);
+    expect(s.rows.map((r) => r.description)).toEqual(['CARTE ACHAT RATING REPORT']);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, checked: 1, matched: 1 });
+    const de = read(DDCB, [['01/11/2026', 'Übertrag', '', '', '100.000']]);
+    expect(de.reconciliation.opening).toBe(100_000);
+    expect(amounts(read(DDCB, [['01/11/2026', 'Report', '5.000', '', '95.000']]))).toEqual([-5000]);
+  });
   it('takes a line of totals only when it starts with the word', () => {
     const s = read(DAB, [
       ['02/11/2026', 'A', '-1.000', ''],
