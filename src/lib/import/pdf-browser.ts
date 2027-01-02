@@ -1,4 +1,5 @@
 /** Loads pdf.js only when a PDF is chosen, with its worker bundled from this site (no CDN). */
+import { url } from '../site';
 import { extractItems } from './pdf-text';
 import type { TextItem } from './pdf-layout';
 
@@ -16,5 +17,7 @@ export async function readPdf(
     pdfjs as unknown as Parameters<typeof extractItems>[0],
     bytes.slice(),
     password,
+    // Fetched only when a PDF names one. Absolute, because the worker asks for them.
+    new URL(url('cmaps/'), location.href).href,
   );
 }

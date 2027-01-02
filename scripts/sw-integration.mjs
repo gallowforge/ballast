@@ -1,11 +1,14 @@
 // Runs after every build:
-// 1. Adds <link rel="modulepreload"> for every script a page will import, so the browser fetches
+// 1. Copies the character maps of pdf.js, which Chinese, Japanese and Korean PDFs ask for, to
+//    dist/cmaps. They are 1.7 MB that few people need, so they are left out of the precache: the
+//    service worker keeps each one the first time a PDF names it.
+// 2. Adds <link rel="modulepreload"> for every script a page will import, so the browser fetches
 //    them in parallel instead of discovering them one import at a time.
-// 2. Writes dist/sw.js: the service worker template from src/sw/sw.js with the full list of built
+// 3. Writes dist/sw.js: the service worker template from src/sw/sw.js with the full list of built
 //    files to precache and a version derived from their contents, so a new deploy is picked up
 //    exactly when something changed and every page works offline once the app has been opened.
 import { createHash } from 'node:crypto';
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,7 +22,8 @@ async function walk(dir) {
   return out;
 }
 
-const SKIP = /(^|\/)(sw\.js|robots\.txt|sitemap[^/]*\.xml|_headers)$|\.map$/;
+const SKIP = /(^|\/)(sw\.js|robots\.txt|sitemap[^/]*\.xml|_headers)$|\.map$|^cmaps\//;
+const CMAPS = new URL('../node_modules/pdfjs-dist/cmaps/', import.meta.url);
 const STATIC_IMPORT = /(?:^|[;\s}])import\s*(?:[\w${},*\s]+from\s*)?["']([^"']+\.js)["']/g;
 
 async function preload(root, files) {
@@ -53,6 +57,7 @@ export function serviceWorker() {
     hooks: {
       'astro:build:done': async ({ dir, logger }) => {
         const root = fileURLToPath(dir);
+        await cp(CMAPS, join(root, 'cmaps'), { recursive: true });
         const all = (await walk(root)).map((f) => relative(root, f).split(sep).join('/')).sort();
         await preload(root, all);
         const files = all.filter((f) => !SKIP.test(f));

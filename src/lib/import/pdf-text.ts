@@ -36,15 +36,20 @@ interface PdfPage {
 /**
  * Reads every text run from a PDF on the device. Nothing is uploaded: pdf.js runs in a worker in
  * this tab. A password, when needed, is used once and never kept.
+ *
+ * `cMapUrl` is the folder of character maps that come with pdf.js. Many Chinese, Japanese and
+ * Korean PDFs name one of them in place of saying which character each code stands for.
  */
 export async function extractItems(
   lib: PdfLib,
   data: Uint8Array,
   password?: string,
+  cMapUrl?: string,
 ): Promise<{ items: TextItem[]; pages: number }> {
   const task = lib.getDocument({
     data,
     password,
+    ...(cMapUrl ? { cMapUrl, cMapPacked: true } : {}),
     isEvalSupported: false,
     disableFontFace: true,
     useSystemFonts: false,

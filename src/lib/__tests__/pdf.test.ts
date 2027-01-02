@@ -20,6 +20,49 @@ const item = (str: string, x: number, y: number, page = 1): TextItem => ({
   page,
 });
 
+/**
+ * One page with a heading in a font that is not embedded and names one of Adobe's character maps,
+ * as many Chinese, Japanese and Korean statements do, and a date in Helvetica.
+ */
+function mapped(encoding: string, ordering: string, hex: string): Uint8Array {
+  const page = `BT /F1 12 Tf 50 700 Td <${hex}> Tj ET BT /F2 12 Tf 50 650 Td (2026-11-08) Tj ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 8 0 R >> >> >>',
+    `<< /Length ${page.length} >>\nstream\n${page}\nendstream`,
+    `<< /Type /Font /Subtype /Type0 /BaseFont /Gothic /Encoding /${encoding} /DescendantFonts [6 0 R] >>`,
+    `<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Gothic /CIDSystemInfo << /Registry (Adobe) /Ordering (${ordering}) /Supplement 2 >> /DW 1000 /FontDescriptor 7 0 R >>`,
+    '<< /Type /FontDescriptor /FontName /Gothic /Flags 4 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 880 /Descent -120 /CapHeight 700 /StemV 80 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let body = '%PDF-1.5\n';
+  const at = objects.map((o, i) => {
+    const offset = body.length;
+    body += `${i + 1} 0 obj\n${o}\nendobj\n`;
+    return `${String(offset).padStart(10, '0')} 00000 n \n`;
+  });
+  const size = objects.length + 1;
+  const xref = `xref\n0 ${size}\n0000000000 65535 f \n${at.join('')}`;
+  return new TextEncoder().encode(
+    `${body}${xref}trailer << /Size ${size} /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF`,
+  );
+}
+
+describe('a PDF that names a character map', () => {
+  it.each([
+    ['90ms-RKSJ-H', 'Japan1', '93FA9574', '日付'],
+    ['UniJIS-UTF16-H', 'Japan1', '65E54ED8', '日付'],
+    ['GBK-EUC-H', 'GB1', 'C8D5C6DA', '日期'],
+    ['KSCms-UHC-H', 'Korea1', 'B3AFC2A5', '날짜'],
+  ])('is read through %s', async (encoding, ordering, hex, text) => {
+    const pdf = mapped(encoding, ordering, hex);
+    const maps = `${process.cwd()}/node_modules/pdfjs-dist/cmaps/`;
+    const { items } = await extractItems(lib, pdf, undefined, maps);
+    expect(items.map((i) => i.str).filter((s) => s.trim())).toEqual([text, '2026-11-08']);
+  });
+});
+
 describe('PDF layout', () => {
   it('groups runs on one baseline into a line, and close runs into one cell', () => {
     const lines = groupLines([

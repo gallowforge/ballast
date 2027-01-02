@@ -51,7 +51,7 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 ## Yours alone, wherever you are
 
 - **Nothing to connect to.** Every page carries a Content Security Policy with `connect-src 'self'`, so the browser refuses any connection a page tries to open to another site. Only a link you follow, like the one to this repository, leaves it. There is no exchange-rate service either: rates are what you enter.
-- **Offline once you have opened it.** The first time you open the app, a service worker caches every built file, including the PDF reader, so even statement import works with no connection.
+- **Offline once you have opened it.** The first time you open the app, a service worker caches every built file, including the PDF reader, so even statement import works with no connection. The one exception is the character maps some Chinese, Japanese and Korean PDFs need: each is fetched from the site the first time a PDF asks for it, and kept.
 - **Export, restore, delete.** A full backup as one JSON file, transactions as CSV, restore by replacing or merging, and one button that deletes everything from the device.
 - **Your notation.** Amounts are shown and read the way your browser's language writes them, the week starts on your first day, and a name typed in Arabic or Hebrew keeps its direction.
 
