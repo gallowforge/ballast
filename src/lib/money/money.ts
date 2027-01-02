@@ -3,6 +3,13 @@ import { currency } from './currency';
 /** An integer number of minor units (cents, or thousandths for three-decimal currencies). */
 export type Minor = number;
 
+/**
+ * The largest single amount that is read from a field, a statement or a backup, in minor units: a
+ * hundred billion dollars. Far under what a number can hold, so hundreds of them still add up
+ * exactly.
+ */
+export const MAX_AMOUNT = 10 ** 13;
+
 const GROUP = /\B(?=(\d{3})+(?!\d))/g;
 // The zero of every decimal digit script a statement or a keyboard is likely to produce:
 // Arabic-Indic, Persian and Urdu, Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu,
@@ -152,9 +159,11 @@ export function parseMinor(input: string, exp: number, round = false): Minor | n
  * Parses an amount a person typed, read the way their own language writes numbers: where commas
  * are the decimal mark, "1,500" is one and a half and "1.500" is fifteen hundred. Anything a file
  * or a stored value holds goes through parseMinor instead, which never depends on the reader.
+ * Null above MAX_AMOUNT.
  */
 export function parseTyped(input: string, exp: number, round = false): Minor | null {
-  return fromPlain(normalizeNumber(input, style.decimal === ','), exp, round);
+  const n = fromPlain(normalizeNumber(input, style.decimal === ','), exp, round);
+  return n !== null && Math.abs(n) > MAX_AMOUNT ? null : n;
 }
 
 /**

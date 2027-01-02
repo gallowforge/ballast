@@ -13,12 +13,37 @@ import {
 } from '../import/importer';
 import { applyImport, setRate, undoImport } from '../store/ops';
 import { backupJSON, parseBackup } from '../backup';
+import { cycleSummary } from '../calc/cycle';
 import { balance } from '../ledger';
 import type { LedgerData } from '../model';
+import { MAX_AMOUNT } from '../money/money';
 import { data, savings, spending, txn } from './fixtures';
 
 const csv = readFileSync('tests/fixtures/sample-statement.csv', 'utf8');
 const expected = JSON.parse(readFileSync('tests/fixtures/sample-statement.json', 'utf8'));
+
+describe('amounts larger than anyone has', () => {
+  it('are listed as unread, and the rest of the statement is imported', () => {
+    const huge = '90071992547409.91';
+    const source = sourceFromCSV(
+      `Date,Description,Debit,Credit\n2026-11-02,Shop A,${huge},\n2026-11-03,Shop B,${huge},\n2026-11-04,Shop C,100000000000.00,\n2026-11-05,Shop D,5.00,\n`,
+      'a.csv',
+    );
+    const st = readStatement(source, mappingFor(source), 'USD')!;
+    expect(st.rows.map((r) => r.amount)).toEqual([-MAX_AMOUNT, -500]);
+    expect(st.reconciliation.unread).toEqual([2, 3]);
+    const d = data({ accounts: [savings, spending] });
+    const { op } = applyImport(buildReview(d, 'cur', st, 'USD'), {
+      kind: 'csv',
+      profile: 'generic',
+      fileName: 'a.csv',
+      accountId: 'cur',
+      from: st.from!,
+      to: st.to!,
+    });
+    expect(cycleSummary(op(d), '2026-11-08').spent).toBe(MAX_AMOUNT + 500);
+  });
+});
 
 describe('lines in a script other than Latin', () => {
   // As they were stored before letters of every script counted: nothing left of the name.

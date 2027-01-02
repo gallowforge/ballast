@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  MAX_AMOUNT,
   digitsToMinor,
   divide,
   floorTo,
@@ -59,6 +60,15 @@ describe('written numbers, at the edges', () => {
     expect(parseMinor('1.005', 2)).toBeNull();
     expect(digitsToMinor('1', '005', 2)).toBeNull();
     expect(digitsToMinor('1', '005', 2, true)).toBe(101);
+  });
+});
+
+describe('the largest amount that can be typed', () => {
+  it('is read, and nothing above it', () => {
+    expect(parseTyped('100,000,000,000.00', 2)).toBe(MAX_AMOUNT);
+    expect(parseTyped('-100,000,000,000.00', 2)).toBe(-MAX_AMOUNT);
+    expect(parseTyped('100,000,000,000.01', 2)).toBeNull();
+    expect(parseTyped('-100,000,000,000.01', 2)).toBeNull();
   });
 });
 

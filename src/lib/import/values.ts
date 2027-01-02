@@ -1,5 +1,5 @@
 import { isISODate, toISO, type ISODate } from '../dates';
-import { asciiDigits, digitsToMinor } from '../money/money';
+import { MAX_AMOUNT, asciiDigits, digitsToMinor } from '../money/money';
 import { fold } from './words';
 
 export type DateOrder = 'dmy' | 'mdy' | 'ymd';
@@ -309,7 +309,7 @@ function shape(raw: string, decimal: '.' | ','): Shape | null {
  * Reads a statement amount into signed minor units: 1,234.567 · 1.234,56 · 1 234,56 · 1'234.56 ·
  * 12,34,567.00 · (12.500) · -12.5 · 12.50- · 12.50 DR · 12.50 CR · 12,50 S · USD 12.50 ·
  * 12.500 BHD · -$12.50 · €1.234,56 · 49,90 zł, with digits in any script. Extra decimals round
- * half up.
+ * half up. One above MAX_AMOUNT is not read.
  */
 export function parseAmount(
   raw: string,
@@ -319,7 +319,7 @@ export function parseAmount(
   const p = shape(raw, decimal);
   if (!p) return null;
   const minor = digitsToMinor(p.whole, p.frac, exp, true);
-  if (minor === null) return null;
+  if (minor === null || minor > MAX_AMOUNT) return null;
   return { minor: p.neg && minor !== 0 ? -minor : minor, signed: p.signed };
 }
 

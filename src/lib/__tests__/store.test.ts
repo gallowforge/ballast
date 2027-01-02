@@ -7,12 +7,14 @@ import {
   sanitize,
   transactionsCSV,
 } from '../backup';
+import { cycleSummary } from '../calc/cycle';
 import { emptyData } from '../defaults';
 import { parseCSV } from '../import/csv';
 import { addTxn, deleteTxns, setSettings } from '../store/ops';
 import { memoryPersistence } from '../store/persist';
 import * as store from '../store/store';
-import { data, savings, spending, txn, wallet } from './fixtures';
+import { MAX_AMOUNT } from '../money/money';
+import { data, rec, savings, spending, txn, wallet } from './fixtures';
 
 // A test may end with writes still queued. They are let through before the store is reset, so
 // none of them lands in the next test's storage.
@@ -344,6 +346,7 @@ describe('backups', () => {
     ['not json', 'not valid JSON'],
     ['{"hello":1}', 'not a Ballast backup'],
     ['{"app":"ballast","format":99,"data":{}}', 'newer version'],
+    ['{"app":"ballast","format":"99","data":{}}', 'not a Ballast backup'],
   ])('refuses %j', (text, msg) => {
     const r = parseBackup(text);
     expect(r.ok).toBe(false);
@@ -374,6 +377,108 @@ describe('backups', () => {
     const s = sanitize(raw);
     expect(s.data.txns).toHaveLength(1);
     expect(s.dropped).toBe(6);
+  });
+
+  const over = MAX_AMOUNT + 1;
+  const move = {
+    ...txn({ id: 'move', date: '2026-11-01', amount: 100 }),
+    kind: 'transfer',
+    accountId: 'sav',
+    toAccountId: 'cur',
+    toAmount: 100,
+  };
+  const spend = txn({ id: 'spend', date: '2026-11-01', amount: 100 });
+  const bill = { ...rec({ amount: 100, startOn: '2026-11-01' }), id: 'bill' };
+  const limit = { categoryId: 'delivery', amount: 100, rollover: false, since: '2026-11-01' };
+  const rule = { id: 'rule', match: 'SHOP', categoryId: 'delivery', createdAt: 1 };
+  const batch = {
+    id: 'imp',
+    at: 1,
+    kind: 'csv',
+    profile: 'generic',
+    fileName: 'a.csv',
+    accountId: 'cur',
+    count: 1,
+    skipped: 0,
+    from: '2026-11-01',
+    to: '2026-11-30',
+  };
+  const pay = {
+    active: true,
+    amount: 100,
+    fromAccountId: 'sav',
+    toAccountId: 'cur',
+    autoPost: true,
+    startedOn: '2026-11-01',
+  };
+  /** What was stored, and what of it is kept: the same, something else, or nothing. */
+  const keeps = (list: string, stored: unknown, kept: unknown = stored) => [list, stored, kept];
+  const loses = (list: string, stored: unknown) => [list, stored, null];
+
+  it.each([
+    keeps('txns', move),
+    keeps('txns', { ...move, toAmount: 0 }),
+    loses('txns', { ...move, toAmount: -5 }),
+    loses('txns', { ...move, toAmount: over }),
+    loses('txns', { ...move, toAccountId: 'nope' }),
+    keeps('txns', { ...move, toAmount: undefined }, move),
+    keeps('txns', { ...spend, base: -7 }, spend),
+    keeps('txns', { ...spend, amount: MAX_AMOUNT, base: MAX_AMOUNT }),
+    loses('txns', { ...spend, amount: over }),
+    loses('txns', { ...spend, amount: -1 }),
+    loses('txns', { ...spend, kind: 'gift' }),
+    keeps('recurring', bill),
+    loses('recurring', { ...bill, amount: 0 }),
+    loses('recurring', { ...bill, amount: over }),
+    loses('recurring', { ...bill, unit: 'day' }),
+    loses('recurring', { ...bill, accountId: 'nope' }),
+    keeps('budgets', limit),
+    loses('budgets', { ...limit, amount: -1 }),
+    loses('budgets', { ...limit, amount: over }),
+    loses('budgets', { ...limit, categoryId: 'nope' }),
+    keeps('rules', rule),
+    loses('rules', { ...rule, match: 5 }),
+    loses('rules', { ...rule, categoryId: 'nope' }),
+    keeps('imports', batch),
+    keeps('imports', { ...batch, closing: over }, batch),
+    loses('imports', { ...batch, accountId: 'nope' }),
+    loses('imports', { ...batch, from: '2026-02-31' }),
+    keeps('salary', pay),
+    loses('salary', { ...pay, amount: -5 }),
+    loses('salary', { ...pay, amount: over }),
+    loses('salary', { ...pay, fromAccountId: 'nope' }),
+  ])('reads %s %j as %j', (list, stored, kept) => {
+    const one = list === 'salary';
+    const d = data({ accounts: [savings, spending] });
+    const s = sanitize({ ...d, [list as string]: one ? stored : [stored] });
+    const found = s.data[list as 'txns'];
+    expect(s.dropped).toBe(kept ? 0 : 1);
+    if (one) expect(found).toEqual(kept);
+    else expect(found).toEqual(kept ? [kept] : []);
+  });
+
+  it('keeps the first of two transactions with one id', () => {
+    const d = data({ accounts: [spending], txns: [spend, { ...spend, amount: 200 }] });
+    const s = sanitize(d);
+    expect(s.data.txns).toEqual([spend]);
+    expect(s.dropped).toBe(1);
+  });
+
+  it('counts a starting balance too large to hold, and keeps the account', () => {
+    const s = sanitize({ accounts: [{ ...spending, opening: over }] });
+    expect(s.data.accounts).toEqual([spending]);
+    expect(s.dropped).toBe(1);
+  });
+
+  it('keeps every screen working when a backup holds amounts no one has', () => {
+    const d = data({
+      accounts: [savings, spending],
+      txns: [1, 2, 3].map(() => txn({ date: '2026-11-02', amount: Number.MAX_SAFE_INTEGER })),
+    });
+    const r = parseBackup(backupJSON(d));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.dropped).toBe(3);
+    expect(cycleSummary(r.data, '2026-11-08').spent).toBe(0);
   });
 
   it('repairs missing pieces with sensible defaults', () => {

@@ -1,7 +1,7 @@
 import { isISODate, today } from './dates';
 import { DEFAULT_CATEGORIES, emptyData } from './defaults';
 import { isCurrency } from './money/currency';
-import { formatMinor } from './money/money';
+import { MAX_AMOUNT, formatMinor } from './money/money';
 import { currency } from './money/currency';
 import { isRate } from './money/fx';
 import { textCell, toCSV } from './import/csv';
@@ -36,6 +36,9 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown, fallback = ''): string => (typeof v === 'string' ? v : fallback);
 const int = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v);
+
+/** An amount the sums can carry, positive or negative. */
+const money = (v: unknown): v is number => int(v) && Math.abs(v) <= MAX_AMOUNT;
 
 export interface Sanitized {
   data: LedgerData;
@@ -84,7 +87,7 @@ export function sanitize(raw: unknown): Sanitized {
             ? (a.role as AccountRole)
             : ('other' as AccountRole),
           currency: isCurrency(str(a.currency)) ? str(a.currency) : settings.base,
-          opening: int(a.opening) ? a.opening : 0,
+          opening: money(a.opening) ? a.opening : (int(a.opening) && dropped++, 0),
           openedOn: isISODate(a.openedOn) ? a.openedOn : today(),
           ...(a.archived === true ? { archived: true } : {}),
         }
@@ -110,24 +113,30 @@ export function sanitize(raw: unknown): Sanitized {
     : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
   const categoryIds = new Set(categories.map((c) => c.id));
 
+  const txnIds = new Set<string>();
   const txns = list<Txn>(raw.txns, (t) => {
     const kind = t.kind;
-    if (typeof t.id !== 'string' || !isISODate(t.date) || !int(t.amount) || t.amount < 0)
+    if (typeof t.id !== 'string' || !isISODate(t.date) || !money(t.amount) || t.amount < 0)
       return null;
     if (kind !== 'expense' && kind !== 'income' && kind !== 'transfer') return null;
     if (typeof t.accountId !== 'string' || !accountIds.has(t.accountId)) return null;
     if (
       kind === 'transfer' &&
-      (typeof t.toAccountId !== 'string' || !accountIds.has(t.toAccountId))
+      (typeof t.toAccountId !== 'string' ||
+        !accountIds.has(t.toAccountId) ||
+        (int(t.toAmount) && (t.toAmount < 0 || !money(t.toAmount))))
     )
       return null;
+    // Deleting or editing one of two with the same id would change both.
+    if (txnIds.has(t.id)) return null;
+    txnIds.add(t.id);
     const out: Txn = {
       id: t.id,
       date: t.date,
       kind,
       accountId: t.accountId,
       amount: t.amount,
-      base: int(t.base) ? t.base : t.amount,
+      base: money(t.base) && t.base >= 0 ? t.base : t.amount,
       payee: str(t.payee).slice(0, 120),
       source: (['manual', 'import', 'recurring', 'salary', 'demo'] as const).includes(
         t.source as never,
@@ -143,7 +152,7 @@ export function sanitize(raw: unknown): Sanitized {
       out.toAccountId = t.toAccountId as string;
       out.toAmount = int(t.toAmount) ? t.toAmount : t.amount;
     }
-    if (isObj(t.original) && int(t.original.amount) && isCurrency(str(t.original.currency)))
+    if (isObj(t.original) && money(t.original.amount) && isCurrency(str(t.original.currency)))
       out.original = { amount: t.original.amount, currency: str(t.original.currency) };
     for (const k of ['recurringId', 'importId', 'fingerprint'] as const)
       if (typeof t[k] === 'string') out[k] = t[k] as string;
@@ -154,7 +163,7 @@ export function sanitize(raw: unknown): Sanitized {
     typeof r.id === 'string' &&
     typeof r.name === 'string' &&
     (r.kind === 'expense' || r.kind === 'income') &&
-    int(r.amount) &&
+    money(r.amount) &&
     r.amount > 0 &&
     typeof r.accountId === 'string' &&
     accountIds.has(r.accountId) &&
@@ -182,7 +191,7 @@ export function sanitize(raw: unknown): Sanitized {
   const budgets = list(raw.budgets, (b) =>
     typeof b.categoryId === 'string' &&
     categoryIds.has(b.categoryId) &&
-    int(b.amount) &&
+    money(b.amount) &&
     b.amount >= 0
       ? {
           categoryId: b.categoryId,
@@ -197,7 +206,8 @@ export function sanitize(raw: unknown): Sanitized {
   if (isObj(raw.salary)) {
     const x = raw.salary;
     if (
-      int(x.amount) &&
+      money(x.amount) &&
+      x.amount >= 0 &&
       accountIds.has(str(x.fromAccountId)) &&
       accountIds.has(str(x.toAccountId)) &&
       isISODate(x.startedOn)
@@ -220,7 +230,7 @@ export function sanitize(raw: unknown): Sanitized {
     if (isISODate(x.date))
       target = {
         date: x.date,
-        floor: int(x.floor) ? x.floor : 0,
+        floor: money(x.floor) ? x.floor : 0,
         label: str(x.label, 'Target').slice(0, 40),
       };
     else dropped++;
@@ -242,7 +252,7 @@ export function sanitize(raw: unknown): Sanitized {
   );
 
   const starting = (v: unknown) =>
-    isObj(v) && int(v.amount) && isISODate(v.on) ? { amount: v.amount, on: v.on } : undefined;
+    isObj(v) && money(v.amount) && isISODate(v.on) ? { amount: v.amount, on: v.on } : undefined;
   const imports = list(raw.imports, (b) =>
     typeof b.id === 'string' &&
     accountIds.has(str(b.accountId)) &&
@@ -259,7 +269,7 @@ export function sanitize(raw: unknown): Sanitized {
           skipped: int(b.skipped) ? b.skipped : 0,
           from: b.from,
           to: b.to,
-          ...(int(b.closing) ? { closing: b.closing } : {}),
+          ...(money(b.closing) ? { closing: b.closing } : {}),
           opening: starting(b.opening),
           prevOpening: starting(b.prevOpening),
         }
@@ -310,9 +320,14 @@ export function parseBackup(text: string): BackupResult {
   } catch {
     return { ok: false, error: 'This file is not valid JSON, so it cannot be a Ballast backup.' };
   }
-  if (!isObj(raw) || (raw.app !== BACKUP_APP && raw.app !== LEGACY_APP) || !isObj(raw.data))
+  if (
+    !isObj(raw) ||
+    (raw.app !== BACKUP_APP && raw.app !== LEGACY_APP) ||
+    typeof raw.format !== 'number' ||
+    !isObj(raw.data)
+  )
     return { ok: false, error: 'This file is not a Ballast backup.' };
-  if (typeof raw.format === 'number' && raw.format > SCHEMA_VERSION)
+  if (raw.format > SCHEMA_VERSION)
     return {
       ok: false,
       error: 'This backup comes from a newer version of Ballast. Update the app, then try again.',
