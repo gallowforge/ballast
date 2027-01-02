@@ -36,6 +36,9 @@ async function chromePath() {
 const chrome = await chromePath();
 const env = chrome ? { ...process.env, CHROME_PATH: chrome } : process.env;
 
+// A runner's Chrome cannot use its sandbox; on anyone's own machine it stays on.
+const flags = `--headless=new${process.env.CI ? ' --no-sandbox' : ''}`;
+
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 let failed = false;
 
@@ -49,7 +52,7 @@ for (const [name, config] of CONFIGS) {
       LHCI,
       'autorun',
       `--config=${config}`,
-      '--collect.settings.chromeFlags=--headless=new --no-sandbox',
+      `--collect.settings.chromeFlags=${flags}`,
       '--upload.target=filesystem',
       `--upload.outputDir=${out}`,
     ],

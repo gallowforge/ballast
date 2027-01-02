@@ -90,11 +90,15 @@ const server = spawn(process.execPath, [join(ROOT, 'scripts/serve.mjs'), 'dist',
   cwd: ROOT,
   stdio: ['ignore', 'pipe', 'inherit'],
 });
-await new Promise((ready) => server.stdout.once('data', ready));
-const browser = await chromium.launch();
 const problems = [];
+let browser;
 let homeCapture;
 try {
+  await new Promise((ready, fail) => {
+    server.stdout.once('data', ready);
+    server.once('exit', (code) => fail(new Error(`The server for dist/ ended with code ${code}`)));
+  });
+  browser = await chromium.launch();
   for (const theme of ['dark', 'light']) {
     for (const shot of SHOTS) {
       const { size } = shot;
@@ -157,7 +161,7 @@ try {
   copyFileSync(join(OUT, 'social.png'), join(ROOT, 'public/og.png'));
   console.log('social.png (and public/og.png)');
 } finally {
-  await browser.close();
+  await browser?.close();
   server.kill();
 }
 if (problems.length) {

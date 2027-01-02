@@ -1,5 +1,6 @@
 // Minimal static file server for `dist/`, used by Playwright, Lighthouse and the README visuals.
 // Mirrors a static host: directory index.html, 404 → dist/404.html, immutable hashed assets.
+// It answers this machine only.
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createGzip } from 'node:zlib';
@@ -27,8 +28,15 @@ const types = {
 };
 
 createServer((req, res) => {
-  const url = new URL(req.url ?? '/', 'http://localhost');
-  const path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+  let path;
+  try {
+    path = decodeURIComponent(new URL(req.url ?? '/', 'http://localhost').pathname);
+  } catch {
+    res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+    res.end('Bad request');
+    return;
+  }
+  path = normalize(path).replace(/^(\.\.[/\\])+/, '');
   let file = join(root, path);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   let status = 200;
@@ -53,6 +61,6 @@ createServer((req, res) => {
       ? 'public, max-age=31536000, immutable'
       : 'no-cache',
   });
-  const stream = createReadStream(file);
+  const stream = createReadStream(file).on('error', () => res.destroy());
   (gzip ? stream.pipe(createGzip()) : stream).pipe(res);
-}).listen(port, () => console.log(`Serving ${root} at http://localhost:${port}`));
+}).listen(port, '127.0.0.1', () => console.log(`Serving ${root} at http://localhost:${port}`));
