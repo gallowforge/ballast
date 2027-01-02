@@ -35,6 +35,20 @@ describe('date arithmetic', () => {
     expect(today(new Date(2026, 10, 8, 23, 59))).toBe('2026-11-08');
   });
   it.each([
+    // Fourteen hours ahead of UTC it is already the 9th; eleven behind, still the 7th.
+    ['Pacific/Kiritimati', 11, '2026-11-09'],
+    ['Pacific/Pago_Pago', 10, '2026-11-07'],
+  ])('is the day in %s, not the day in UTC', (zone, hour, day) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      expect(today(new Date(Date.UTC(2026, 10, 8, hour)))).toBe(day);
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+  it.each([
     ['2026-01-31', 1, '2026-02-01'],
     ['2026-03-01', -1, '2026-02-28'],
     ['2028-02-28', 1, '2028-02-29'],
