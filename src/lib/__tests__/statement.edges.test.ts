@@ -494,7 +494,23 @@ describe('the running balance, at the edges', () => {
       ['02/11/2026', 'A', '-1.000', '99.000'],
     ]);
     expect(s.rows.map((r) => r.description)).toEqual(['A']);
+    expect(s.skipped).toEqual([{ line: 2, reason: 'No amount' }]);
     expect(s.reconciliation).toMatchObject({ opening: 100_000, checked: 1, matched: 1 });
+  });
+  it('lists every line it leaves out, in order', () => {
+    const s = read(DAB, [
+      ['01/11/2026', 'Balance', '', '100.000'],
+      ['02/11/2026', 'Waived fee', '0.000', '100.000'],
+      ['03/11/2026', 'A', '-1.000', '99.000'],
+      ['04/11/2026', 'Notice', '', '99.000'],
+      ['05/11/2026', 'Notice', '', ''],
+    ]);
+    expect(s.skipped).toEqual([
+      { line: 2, reason: 'No amount' },
+      { line: 3, reason: 'Zero amount' },
+      { line: 5, reason: 'No amount' },
+      { line: 6, reason: 'No amount' },
+    ]);
   });
   it('keeps the stated opening and closing balances when the lines disagree with them', () => {
     const s = read(DDCB, [
@@ -521,6 +537,11 @@ describe('the order of a statement', () => {
       'row 1',
       'row 0',
     ]);
+  });
+  it('runs from the earliest day to the latest, whatever the order of the lines', () => {
+    const s = order('02', '01', '03', '05', '04');
+    expect([s.from, s.to]).toEqual(['2026-11-01', '2026-11-05']);
+    expect([order().from, order().to]).toEqual([undefined, undefined]);
   });
   it('is oldest-first otherwise', () => {
     expect(order('01', '02', '03', '02').descending).toBe(false);

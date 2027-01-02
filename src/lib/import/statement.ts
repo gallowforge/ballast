@@ -261,16 +261,23 @@ export function parseStatement(
     closing = lastBal + ordered.slice(lastIdx + 1).reduce((s, r) => s + r.amount, 0);
   }
 
+  // What moved no money in the end (a balance stated without an amount) is left out like any
+  // other line that could not become a transaction, and listed with them.
+  for (const r of ordered) if (r.amount === 0) skipped.push({ line: r.line, reason: 'No amount' });
+  skipped.sort((a, b) => a.line - b.line);
+
   if (opts.invert) for (const r of ordered) r.amount = -r.amount;
   const clean: StatementRow[] = ordered
     .filter((r) => r.amount !== 0)
     .map(({ signed: _s, hasAmount: _h, ...r }) => r);
+  // A statement that is not strictly in order still covers its earliest to its latest day.
+  const days = clean.map((r) => r.date).sort();
   return {
     rows: clean,
     skipped,
     reconciliation: { checked, matched, mismatched, opening, closing, inferred, unverified },
-    from: clean[0]?.date,
-    to: clean[clean.length - 1]?.date,
+    from: days[0],
+    to: days[days.length - 1],
     descending,
   };
 }
