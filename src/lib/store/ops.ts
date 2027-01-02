@@ -69,6 +69,11 @@ export const addTxns =
   (inputs: TxnInput[]): Op =>
   (d) => ({ ...d, txns: [...d.txns, ...inputs.map((i) => completeTxn(d, i))] });
 
+/**
+ * Changes one transaction. Its value in the main currency, and what a transfer brought in, stay as
+ * they were recorded unless the money or an account really changes: an edited name must not revalue
+ * an old transaction at today's rate.
+ */
 export const updateTxn =
   (id: string, patch: Partial<TxnInput>): Op =>
   (d) => ({
@@ -76,10 +81,10 @@ export const updateTxn =
     txns: d.txns.map((t) => {
       if (t.id !== id) return t;
       const next = { ...t, ...patch } as TxnInput;
-      const recompute =
-        patch.amount !== undefined || patch.accountId !== undefined || patch.kind !== undefined;
-      if (recompute && patch.base === undefined) delete next.base;
-      if (recompute && patch.toAmount === undefined) delete next.toAmount;
+      const moved = next.amount !== t.amount || next.accountId !== t.accountId;
+      const rerouted = next.toAccountId !== t.toAccountId || next.kind !== t.kind;
+      if (moved && patch.base === undefined) delete next.base;
+      if ((moved || rerouted) && patch.toAmount === undefined) delete next.toAmount;
       return completeTxn(d, { ...next, id: t.id, createdAt: t.createdAt });
     }),
   });

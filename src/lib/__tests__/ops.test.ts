@@ -78,6 +78,68 @@ describe('transactions', () => {
     d = updateTxn('x', { note: 'n' })(d);
     expect(d.txns[0]!.base).toBe(2_200);
   });
+  it('keeps the recorded value when only the words are edited, whatever the rate is now', () => {
+    const before = addTxn({
+      id: 'x',
+      date: '2026-11-02',
+      kind: 'expense',
+      accountId: 'eur',
+      amount: 10_000,
+      payee: 'Museum',
+      source: 'manual',
+    })(base());
+    const now = setRate('EUR', '1.25', '2026-11-20')(before);
+    // The sheet sends every field of the form, changed or not.
+    const form = { amount: 10_000, accountId: 'eur', kind: 'expense' as const };
+    expect(updateTxn('x', { ...form, payee: 'City museum' })(now).txns[0]).toMatchObject({
+      base: 11_000,
+      payee: 'City museum',
+    });
+    expect(updateTxn('x', { ...form, amount: 20_000 })(now).txns[0]!.base).toBe(25_000);
+    expect(updateTxn('x', { ...form, accountId: 'cur' })(now).txns[0]!.base).toBe(10_000);
+    expect(updateTxn('x', { ...form, base: 9_000 })(now).txns[0]!.base).toBe(9_000);
+  });
+  it('keeps what a transfer brought in until the money or the accounts change', () => {
+    const before = addTxn({
+      id: 'x',
+      date: '2026-11-02',
+      kind: 'transfer',
+      accountId: 'cur',
+      toAccountId: 'eur',
+      amount: 11_000,
+      payee: 'Trip',
+      source: 'manual',
+    })(base());
+    expect(before.txns[0]!.toAmount).toBe(10_000);
+    const now = setRate('EUR', '1.25', '2026-11-20')(before);
+    const form = {
+      amount: 11_000,
+      accountId: 'cur',
+      toAccountId: 'eur',
+      kind: 'transfer' as const,
+    };
+    expect(updateTxn('x', { ...form, payee: 'Holiday' })(now).txns[0]!.toAmount).toBe(10_000);
+    expect(updateTxn('x', { ...form, amount: 12_500 })(now).txns[0]!.toAmount).toBe(10_000);
+    expect(updateTxn('x', { ...form, toAccountId: 'sav' })(now).txns[0]!.toAmount).toBe(11_000);
+    expect(
+      updateTxn('x', { ...form, kind: 'expense', toAccountId: undefined })(now).txns[0]!.toAmount,
+    ).toBeUndefined();
+  });
+  it('changes one transaction and leaves the others, or none when there is no such one', () => {
+    const d = data({
+      accounts: [savings, spending],
+      txns: [
+        txn({ id: 'a', date: '2026-11-02', amount: 100 }),
+        txn({ id: 'b', date: '2026-11-02', amount: 200 }),
+      ],
+    });
+    const values = (x: typeof d) => x.txns.map((t) => [t.id, t.amount, t.base]);
+    expect(values(updateTxn('a', { amount: 150 })(d))).toEqual([
+      ['a', 150, 150],
+      ['b', 200, 200],
+    ]);
+    expect(updateTxn('missing', { amount: 1 })(d).txns).toEqual(d.txns);
+  });
   it('deletes and recategorises in bulk', () => {
     let d = addTxns([
       {
@@ -169,6 +231,70 @@ describe('accounts, categories and plans', () => {
     expect(gone.accounts.some((a) => a.id === 'new')).toBe(false);
     expect(gone.txns).toHaveLength(0);
     expect(gone.salary).toBeNull();
+  });
+  it('deletes with an account what belongs to it, and nothing else', () => {
+    const d = data({
+      accounts: [savings, spending, wallet],
+      txns: [
+        txn({ id: 'a', date: '2026-11-02', amount: 100 }),
+        txn({ id: 'b', date: '2026-11-02', amount: 200, accountId: 'sav' }),
+        txn({ id: 'c', date: '2026-11-02', amount: 300, accountId: 'eur' }),
+        txn({
+          id: 'd',
+          date: '2026-11-02',
+          kind: 'transfer',
+          amount: 400,
+          accountId: 'cur',
+          toAccountId: 'eur',
+        }),
+      ],
+      recurring: [rec({ amount: 5, startOn: '2026-11-01', accountId: 'eur' })],
+      imports: [
+        {
+          id: 'i',
+          at: 1,
+          kind: 'csv',
+          profile: 'generic',
+          fileName: 'eur.csv',
+          accountId: 'eur',
+          count: 1,
+          skipped: 0,
+          from: '2026-11-01',
+          to: '2026-11-30',
+        },
+      ],
+      salary: {
+        active: true,
+        amount: 1,
+        fromAccountId: 'eur',
+        toAccountId: 'cur',
+        autoPost: true,
+        startedOn: '2026-11-01',
+      },
+    });
+    const left = deleteAccount('eur')(d);
+    expect(left.accounts.map((a) => a.id)).toEqual(['sav', 'cur']);
+    expect(left.txns.map((t) => t.id)).toEqual(['a', 'b']);
+    expect([left.recurring, left.imports, left.salary]).toEqual([[], [], null]);
+    const other = deleteAccount('sav')(d);
+    expect(other.recurring).toHaveLength(1);
+    expect(other.imports).toHaveLength(1);
+    expect(other.salary).toEqual(d.salary);
+  });
+  it('deletes the rules of a category and leaves what used it without one', () => {
+    const d = data({
+      accounts: [savings, spending],
+      txns: [txn({ id: 'a', date: '2026-11-02', amount: 100, categoryId: 'coffee' })],
+      recurring: [rec({ amount: 5, startOn: '2026-11-01', categoryId: 'coffee' })],
+      rules: [
+        { id: 'r1', match: 'HARBOUR', categoryId: 'coffee', createdAt: 0 },
+        { id: 'r2', match: 'KESTREL', categoryId: 'shopping', createdAt: 0 },
+      ],
+    });
+    const left = deleteCategory('coffee')(d);
+    expect(left.rules.map((r) => r.id)).toEqual(['r2']);
+    expect(left.recurring[0]!.categoryId).toBeUndefined();
+    expect(left.txns[0]!.categoryId).toBeUndefined();
   });
   it('deletes a category, moving its transactions', () => {
     let d = addCategory({ id: 'snacks', name: 'Snacks', kind: 'expense', hue: 40, icon: 'cookie' })(

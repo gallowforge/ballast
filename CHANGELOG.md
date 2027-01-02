@@ -13,6 +13,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **A statement whose lines are not in strict order** was said to run from its first line's date to its last one's, not from the earliest day to the latest. A dated line with a balance and no amount was also dropped without being listed.
 - **The import review said that all rows match after lines had been left out.** A line with an amount or a balance but no readable date was dropped in silence. The review now lists every line it leaves out and why, compares the stated closing balance with where the rows end, and says when a direction is a guess. It confirms a statement, and the last page says "checked", only when none of that is open.
 - **Quick add took words apart.** `6 fries` was dated last Friday, `40 dinner in town` and `12 income tax` were money in, `15 try the new place` was in Turkish lira. Only real day names count, at either end; "income" counts at either end and "in" no longer does; a currency is read right after the amount.
+- **Editing the name or category of a transaction in a foreign currency revalued it** at today's exchange rate, and a transfer's received amount with it. Only a changed amount or account does that now.
 
 ## 1.3.1 (2026-12-24)
 
