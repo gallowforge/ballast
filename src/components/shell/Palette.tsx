@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { navigate } from 'astro:transitions/client';
-import { openTxn } from '@/lib/bus';
+import { openTxn, toast } from '@/lib/bus';
 import { formatShort } from '@/lib/dates';
 import { formatMoney } from '@/lib/money/money';
 import type { LedgerData } from '@/lib/model';
 import { NAV, NAV_MORE, url } from '@/lib/site';
+import { canUndo, undo } from '@/lib/store/store';
 import { Icon } from '../ui/Icon';
 import { Sheet } from '../ui/Sheet';
 import { setTheme } from './theme';
@@ -44,10 +45,22 @@ export function Palette({ data }: { data: LedgerData }) {
   }, []);
 
   const base = data.settings.base;
+  // Messages with an Undo button go after a few seconds; this stays for as long as there is a step.
+  const last = canUndo();
   const cmds = useMemo<Cmd[]>(() => {
     const go = (href: string) => () => navigate(url(href));
     const all: Cmd[] = [
       { id: 'add', label: 'Add a transaction', hint: 'N', icon: 'plus', run: () => openTxn() },
+      ...(last
+        ? [
+            {
+              id: 'undo',
+              label: `Undo: ${last}`,
+              icon: 'undo',
+              run: () => undo() && toast(`Undone: ${last}`),
+            },
+          ]
+        : []),
       ...[...NAV, ...NAV_MORE].map((n) => ({
         id: n.href,
         label: `Go to ${n.label}`,
@@ -88,7 +101,7 @@ export function Palette({ data }: { data: LedgerData }) {
         run: () => openTxn({ id: t.id }),
       }));
     return [...hits, ...txns];
-  }, [q, data.txns, base]);
+  }, [q, data.txns, base, last]);
 
   const run = (c: Cmd | undefined) => {
     if (!c) return;
