@@ -619,9 +619,21 @@ export default function SettingsScreen() {
               type="button"
               class="btn btn-danger"
               onClick={async () => {
-                await wipe();
+                const done = await wipe().then(
+                  () => true,
+                  () => false,
+                );
                 setConfirmWipe(false);
-                toast({ message: 'Everything was deleted from this device.' });
+                toast(
+                  done
+                    ? 'Everything was deleted from this device.'
+                    : {
+                        tone: 'warn',
+                        message:
+                          "Your data could not be deleted and is still on this device. Try again, or clear this site's data in your browser.",
+                        ms: Infinity,
+                      },
+                );
               }}
             >
               <Icon name="trash" size={17} /> Delete everything

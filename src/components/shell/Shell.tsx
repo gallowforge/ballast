@@ -2,7 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { openTxn, toast } from '@/lib/bus';
 import { demoDeclined, exportBackup } from '@/lib/client';
 import { catchUp } from '@/lib/store/ops';
-import { apply, failedSaves, getState, isReady } from '@/lib/store/store';
+import { apply, failedSaves, getState, isReady, unreadable } from '@/lib/store/store';
 import { url } from '@/lib/site';
 import { useKey, useLedger, useToday } from '../ui/hooks';
 import { Palette } from './Palette';
@@ -28,6 +28,19 @@ export default function Shell() {
     if (ready && demoDeclined())
       toast('The demo was not opened: this browser holds your own data, and it stays as it is.');
   }, [ready]);
+
+  // What is stored could not be read. Nothing is shown in its place, and nothing can be changed.
+  const unread = unreadable();
+  useEffect(() => {
+    if (unread)
+      toast({
+        tone: 'warn',
+        message:
+          'Ballast could not read your data. Reload the page. If that does not help, check that your browser lets this site store data.',
+        action: { label: 'Reload', run: () => location.reload() },
+        ms: Infinity,
+      });
+  }, [unread]);
 
   // A change that did not reach the device is said at once and for as long as it is true.
   const failed = failedSaves();

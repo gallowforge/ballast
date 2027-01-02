@@ -49,6 +49,40 @@ test('a file that is not a backup is refused politely', async ({ page }) => {
   await expect(page.getByRole('status')).toContainText('This file is not a Ballast backup.');
 });
 
+test('data that cannot be read is not replaced by a first visit', async ({ page }) => {
+  await demo(page, 'settings/');
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('works'))
+      IDBFactory.prototype.open = () => {
+        throw new DOMException('A stand-in for a broken database', 'UnknownError');
+      };
+  });
+  await open(page, 'home/');
+  const said = page.getByRole('status');
+  await expect(said).toContainText('Ballast could not read your data. Reload the page.');
+  await expect(page.getByRole('button', { name: /Set up in a minute/ })).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem('works', '1'));
+  await said.getByRole('button', { name: 'Reload' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Alex');
+});
+
+test('a deletion that fails says so', async ({ page }) => {
+  await demo(page, 'settings/');
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.delete = () => {
+      throw new DOMException('A stand-in for a broken database', 'UnknownError');
+    };
+  });
+  await page.getByRole('button', { name: /Delete everything/ }).click();
+  await page
+    .getByRole('dialog', { name: 'Delete everything?' })
+    .getByRole('button', { name: 'Delete everything' })
+    .click();
+  await expect(page.getByRole('status')).toContainText('could not be deleted');
+  await open(page, 'home/');
+  await expect(page.getByText(/Alex is made up/)).toBeVisible();
+});
+
 test('the whole app works offline after the first visit', async ({ page, context }) => {
   await demo(page);
   await page.evaluate(async () => {

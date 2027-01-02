@@ -158,6 +158,105 @@ describe('the store', () => {
   });
 });
 
+describe('a database that does not answer', () => {
+  const refuse = async () => {
+    throw new Error('UnknownError');
+  };
+  beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => undefined));
+  afterEach(() => vi.restoreAllMocks());
+
+  it('is not taken for a first visit, and nothing is changed or saved', async () => {
+    const save = vi.fn(async () => undefined);
+    const p = { ...memoryPersistence(), load: refuse, save };
+    await store.start(p, () => '2026-11-08');
+    expect(store.unreadable()).toBe(true);
+    expect(store.isReady()).toBe(false);
+    const before = store.getState();
+    expect(store.apply(setSettings({ name: 'Typed' }), 'Name')).toBe(before);
+    await store.flush();
+    store.flushSync();
+    expect(save).not.toHaveBeenCalled();
+    expect(store.canUndo()).toBeNull();
+  });
+
+  it('keeps everything on screen when a deletion fails', async () => {
+    const p = memoryPersistence(data({ accounts: [spending] }));
+    const { clear } = p;
+    await store.start(p, () => '2026-11-08');
+    store.apply(setSettings({ name: 'Sam' }), 'Name');
+    p.clear = refuse;
+    await expect(store.wipe()).rejects.toThrow('UnknownError');
+    expect(store.getState().settings.name).toBe('Sam');
+    expect(store.canUndo()).toBe('Name');
+    p.clear = clear;
+    await store.wipe();
+    expect(store.getState().accounts).toHaveLength(0);
+    expect(store.canUndo()).toBeNull();
+  });
+});
+
+describe('another tab', () => {
+  let tab: { onmessage: () => Promise<void> };
+  beforeEach(() =>
+    vi.stubGlobal(
+      'BroadcastChannel',
+      class {
+        constructor() {
+          tab = this as unknown as typeof tab;
+        }
+        postMessage() {}
+        close() {}
+      },
+    ),
+  );
+  const named = (name: string) =>
+    data({ accounts: [spending], settings: { ...emptyData().settings, name } });
+
+  it('that saved is followed, and the steps back are forgotten', async () => {
+    const p = memoryPersistence(named('Here'));
+    await store.start(p, () => '2026-11-08');
+    store.apply(setSettings({ cycleDay: 5 }), 'Payday');
+    await store.flush();
+    await p.save(named('There'), 1);
+    await tab.onmessage();
+    expect(store.getState().settings).toMatchObject({ name: 'There', cycleDay: 1 });
+    expect(store.canUndo()).toBeNull();
+    // Deleted there: nothing is left here either.
+    await p.clear();
+    await tab.onmessage();
+    expect(store.getState().accounts).toHaveLength(0);
+  });
+
+  it('never replaces a change that is being saved, or that could not be', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const p = memoryPersistence(named('Here'));
+    await store.start(p, () => '2026-11-08');
+    let finish: (e?: Error) => void = () => undefined;
+    p.save = () => new Promise((ok, no) => (finish = (e) => (e ? no(e) : ok())));
+    store.apply(setSettings({ name: 'Typed' }), 'Name');
+    await tab.onmessage();
+    expect(store.getState().settings.name).toBe('Typed');
+    await new Promise((r) => setTimeout(r, 0)); // let the queued write start
+    finish(new Error('QuotaExceededError'));
+    await store.flush();
+    expect(store.failedSaves()).toBe(1);
+    await tab.onmessage();
+    expect(store.getState().settings.name).toBe('Typed');
+    expect(store.canUndo()).toBe('Name');
+    log.mockRestore();
+  });
+
+  it('whose change cannot be read leaves what is here', async () => {
+    const p = memoryPersistence(named('Here'));
+    await store.start(p, () => '2026-11-08');
+    p.load = async () => {
+      throw new Error('UnknownError');
+    };
+    await tab.onmessage();
+    expect(store.getState().settings.name).toBe('Here');
+  });
+});
+
 describe('a save that fails', () => {
   it('is counted and told to the screens until one succeeds', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);

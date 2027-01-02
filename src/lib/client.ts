@@ -4,7 +4,16 @@ import { toast, type ToastInput } from './bus';
 import { today } from './dates';
 import { untouched } from './defaults';
 import { browserPersistence } from './store/persist';
-import { apply, canUndo, flushSync, getState, lastChange, start, undo } from './store/store';
+import {
+  apply,
+  canUndo,
+  flushSync,
+  getState,
+  isReady,
+  lastChange,
+  start,
+  undo,
+} from './store/store';
 import { replaceAll } from './store/ops';
 
 let booted: Promise<void> | null = null;
@@ -34,6 +43,7 @@ async function begin(): Promise<void> {
   // first thing to appear.
   const demo = params.get('demo') === '1' ? await import('./demo').catch(() => null) : null;
   await start(browserPersistence());
+  if (!isReady()) return;
   if (demo) {
     const d = getState();
     if (d.settings.demo || untouched(d)) apply(replaceAll(demo.buildDemo(today())));

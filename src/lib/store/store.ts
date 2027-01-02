@@ -10,6 +10,7 @@ type Listener = () => void;
 
 let state: LedgerData = emptyData();
 let ready = false;
+let unread = false;
 let persistence: Persistence | null = null;
 let starting: Promise<void> | null = null;
 let channel: BroadcastChannel | null = null;
@@ -38,6 +39,11 @@ export function getState(): LedgerData {
 
 export function isReady(): boolean {
   return ready;
+}
+
+/** True when what is stored could not be read, so nothing is shown and nothing may change. */
+export function unreadable(): boolean {
+  return unread;
 }
 
 export function subscribe(fn: Listener): () => void {
@@ -84,7 +90,14 @@ export function start(p: Persistence, now: () => string = () => todayISO()): Pro
   if (starting) return starting;
   persistence = p;
   starting = (async () => {
-    const raw = await p.load();
+    let raw: unknown;
+    try {
+      raw = await p.load();
+    } catch (err) {
+      console.error('Ballast could not read what is stored', err);
+      unread = true;
+      return notify();
+    }
     // A first visit starts in the currency this browser's language settings suggest.
     state = raw ? sanitize(raw).data : emptyData(localCurrency());
     const caught = catchUp(state, now());
@@ -97,11 +110,17 @@ export function start(p: Persistence, now: () => string = () => todayISO()): Pro
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel('ballast');
       channel.onmessage = async () => {
-        // Another tab saved. A change of ours still being written wins; otherwise take theirs,
-        // and forget undo steps that no longer describe what is on screen.
-        if (inFlight > 0) return;
-        const fresh = await p.load();
-        if (inFlight > 0) return;
+        // Another tab saved. A change of ours that is still being written, or could not be, wins;
+        // otherwise take theirs, and forget undo steps that no longer describe what is on screen.
+        const ours = () => inFlight > 0 || failures > 0;
+        if (ours()) return;
+        let fresh: unknown;
+        try {
+          fresh = await p.load();
+        } catch {
+          return;
+        }
+        if (ours()) return;
         state = fresh ? sanitize(fresh).data : emptyData(localCurrency());
         history.length = 0;
         notify();
@@ -119,6 +138,7 @@ export function start(p: Persistence, now: () => string = () => todayISO()): Pro
 export function apply(op: Op, label?: string): LedgerData {
   const before = state;
   latest = null;
+  if (!ready) return state;
   state = op(state);
   if (state === before) return state;
   if (label) {
@@ -157,12 +177,12 @@ export function flush(): Promise<void> {
   return saving;
 }
 
-/** Deletes everything on this device. */
+/** Deletes everything on this device. Rejects, with everything still in place, when it cannot. */
 export async function wipe(): Promise<void> {
-  history.length = 0;
-  state = emptyData(localCurrency());
   await saving;
   await persistence?.clear();
+  history.length = 0;
+  state = emptyData(localCurrency());
   failures = 0;
   channel?.postMessage({ type: 'saved' });
   notify();
@@ -172,6 +192,8 @@ export async function wipe(): Promise<void> {
 export function __reset(): void {
   state = emptyData();
   ready = false;
+  unread = false;
+  latest = null;
   persistence = null;
   starting = null;
   channel?.close();

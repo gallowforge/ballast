@@ -128,7 +128,7 @@ describe('the database and the copies beside it', () => {
     await browserPersistence().save(named('Everything'), 1);
     idb.fail.open = true;
     const p = browserPersistence();
-    expect(await p.load()).toBeUndefined();
+    await expect(p.load()).rejects.toThrow('could not be read');
     await p.save(named('Empty'), 2);
     p.saveSync!(named('Empty'), 3);
     // Until the database answers, the copy is all there is.
@@ -137,6 +137,26 @@ describe('the database and the copies beside it', () => {
     // It answers now, and holds something this visit never saw: the change is refused.
     await expect(p.save(named('Empty'), 4)).rejects.toThrow('could not be read');
     expect(await nameIn(browserPersistence())).toBe('Everything');
+  });
+
+  it('tells a database it could not read from one that holds nothing', async () => {
+    idb.fail.read = true;
+    await expect(browserPersistence().load()).rejects.toThrow('could not be read');
+    idb.fail.read = false;
+    expect(await browserPersistence().load()).toBeUndefined();
+  });
+
+  it('says so when the database does not delete, and leaves the rest as it was', async () => {
+    const p = browserPersistence();
+    await p.save(named('A'), 1);
+    p.saveSync!(named('B'), 2);
+    idb.fail.write = true;
+    await expect(p.clear()).rejects.toThrow();
+    expect(local.size).toBe(1);
+    idb.fail.write = false;
+    await p.clear();
+    expect(local.size).toBe(0);
+    expect(idb.kept.size).toBe(0);
   });
 
   it('does not trust a copy by an earlier version, which did not say how it was made', async () => {
@@ -152,7 +172,7 @@ describe('the database and the copies beside it', () => {
   it('moves to the database when it turns out to be empty', async () => {
     idb.fail.open = true;
     const p = browserPersistence();
-    await p.load();
+    await p.load().catch(() => undefined);
     await p.save(named('A'), 1);
     idb.fail.open = false;
     await p.save(named('B'), 2);

@@ -6,8 +6,10 @@ import type { LedgerData } from '../model';
  * newest copy always wins, however the writes interleave and wherever they landed.
  */
 export interface Persistence {
+  /** What is stored, or undefined when nothing is. Rejects when that cannot be told. */
   load(): Promise<unknown>;
   save(data: LedgerData, at: number): Promise<void>;
+  /** Deletes what is stored. Rejects when it is still there. */
   clear(): Promise<void>;
   /** Last resort when the page hides with a write still in flight: synchronous, survives unload. */
   saveSync?(data: LedgerData, at: number): void;
@@ -147,6 +149,8 @@ export function browserPersistence(): Persistence {
       for (const copy of [kept, readLS(PENDING)])
         if (copy && (!best || (copy.at > best.at && !(main && copy.blind)))) best = copy;
       blind = hasIDB && !read && (!best || !!best.blind);
+      // Not the same as nothing stored: a first visit would be shown over someone's own data.
+      if (!best && blind) throw new Error('the database could not be read');
       if (!best) return undefined;
       if (best !== (read ? main : kept)) {
         try {
@@ -166,17 +170,13 @@ export function browserPersistence(): Persistence {
       }
     },
     async clear() {
+      if (hasIDB) await db('readwrite', (s) => s.delete(KEY));
+      blind = false;
       try {
         localStorage.removeItem(LS_KEY);
         localStorage.removeItem(PENDING);
       } catch {
-        /* ignore */
-      }
-      if (!hasIDB) return;
-      try {
-        await db('readwrite', (s) => s.delete(KEY));
-      } catch {
-        /* ignore */
+        /* blocked, so nothing of ours is in there */
       }
     },
   };
