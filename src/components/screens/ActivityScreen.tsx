@@ -3,8 +3,9 @@ import { cycleAt, dayHeading, formatMonth, plural } from '@/lib/dates';
 import { formatMoney } from '@/lib/money/money';
 import { accountMap, categoryMap, sortedTxns } from '@/lib/ledger';
 import type { Txn } from '@/lib/model';
+import { undoAction } from '@/lib/client';
 import { categorizeTxns, deleteTxns } from '@/lib/store/ops';
-import { apply, undo } from '@/lib/store/store';
+import { apply } from '@/lib/store/store';
 import { openTxn, toast } from '@/lib/bus';
 import { url } from '@/lib/site';
 import { TxnRow } from '../parts/parts';
@@ -109,24 +110,24 @@ export default function ActivityScreen() {
 
   const bulkDelete = () => {
     const n = picked.size;
-    apply(deleteTxns([...picked]), 'Delete');
+    apply(deleteTxns([...picked]), `Delete ${plural(n, 'transaction')}`);
     setPicked(new Set());
     setSelecting(false);
     toast({
       message: `Deleted ${plural(n, 'transaction')}`,
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
   const bulkCategory = (categoryId: string) => {
     if (!categoryId) return;
     const n = picked.size;
-    apply(categorizeTxns([...picked], categoryId), 'Categorise');
+    apply(categorizeTxns([...picked], categoryId), 'Change category');
     setPicked(new Set());
     setSelecting(false);
     toast({
       message: `Moved ${plural(n, 'transaction')} to ${cats.get(categoryId)?.name}`,
       tone: 'good',
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
 

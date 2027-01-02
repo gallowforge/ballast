@@ -29,10 +29,10 @@ import { isSound } from '@/lib/import/statement';
 import { verdict } from '@/lib/import/verdict';
 import type { AccountRole } from '@/lib/model';
 import { uid } from '@/lib/ids';
-import { addAccount, applyImport, undoImport } from '@/lib/store/ops';
+import { addAccount, applyImport, setSettings, undoImport, type Op } from '@/lib/store/ops';
 import { apply, getState } from '@/lib/store/store';
 import { toast } from '@/lib/bus';
-import { protect } from '@/lib/client';
+import { protect, undoAction } from '@/lib/client';
 import { url } from '@/lib/site';
 import { CategoryTile, Field, Skeleton } from '../ui/Controls';
 import { Icon } from '../ui/Icon';
@@ -186,18 +186,17 @@ export default function ImportScreen() {
   const commit = () => {
     if (!statement || !source || !mapping) return;
     let target = accountId;
+    let before: Op = (d) => d;
     if (accountId === NEW) {
       target = uid('a');
-      apply(
-        addAccount({
-          id: target,
-          name: newAcct.name.trim() || 'Imported account',
-          role: newAcct.role,
-          currency: newAcct.currency,
-          opening: 0,
-          openedOn: statement.from ?? today,
-        }),
-      );
+      before = addAccount({
+        id: target,
+        name: newAcct.name.trim() || 'Imported account',
+        role: newAcct.role,
+        currency: newAcct.currency,
+        opening: 0,
+        openedOn: statement.from ?? today,
+      });
     }
     const fixed = rows.map((r) => ({
       ...r,
@@ -218,9 +217,11 @@ export default function ImportScreen() {
       closing: statement.reconciliation.closing,
       opening,
     });
-    apply(op, 'Import');
-    if (!getState().settings.onboarded)
-      apply((d) => ({ ...d, settings: { ...d.settings, onboarded: true, demo: false } }));
+    // One change, so one step takes all of it back.
+    apply((d) => {
+      const next = op(before(d));
+      return next.settings.onboarded ? next : setSettings({ onboarded: true, demo: false })(next);
+    }, 'Import statement');
     void protect();
     setDone({
       id,
@@ -429,10 +430,11 @@ export default function ImportScreen() {
                         type="button"
                         class="btn btn-ghost btn-sm"
                         onClick={() => {
-                          apply(undoImport(b.id), 'Undo import');
+                          apply(undoImport(b.id), 'Remove import');
                           toast({
                             message: `Removed ${plural(b.count, 'imported transaction')}`,
                             tone: 'good',
+                            action: undoAction(),
                           });
                         }}
                       >
@@ -717,8 +719,8 @@ export default function ImportScreen() {
               type="button"
               class="btn btn-ghost"
               onClick={() => {
-                apply(undoImport(done.id), 'Undo import');
-                toast({ message: 'Import undone', tone: 'good' });
+                apply(undoImport(done.id), 'Remove import');
+                toast({ message: 'Import undone', tone: 'good', action: undoAction() });
                 reset();
               }}
             >

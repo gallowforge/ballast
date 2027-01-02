@@ -38,6 +38,41 @@ test('a transaction can be edited, deleted and brought back', async ({ page }) =
   await expect(page.getByRole('button', { name: /Bookworm.*14\.00/ })).toBeVisible();
 });
 
+test('Undo takes back the change its message names, or says why not', async ({ page }) => {
+  await demo(page, 'activity/');
+  for (const [name, amount] of [
+    ['Apple cart', '11.11'],
+    ['Bookworm', '12.50'],
+  ]) {
+    await openAdd(page);
+    const add = page.getByRole('dialog', { name: 'Add a transaction' });
+    await add.getByLabel('Amount', { exact: true }).fill(amount!);
+    await add.getByLabel('Where').fill(name!);
+    await add.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(add).toBeHidden();
+  }
+  for (const name of [/Apple cart/, /Bookworm/]) {
+    await page.getByRole('button', { name }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit transaction' });
+    await edit.getByRole('button', { name: 'Delete' }).click();
+    await expect(edit).toBeHidden();
+  }
+  const said = page.locator('.toast');
+  await said
+    .filter({ hasText: 'Deleted Apple cart' })
+    .getByRole('button', { name: 'Undo' })
+    .click();
+  await expect(page.getByRole('status')).toContainText('Not undone');
+  await expect(page.getByRole('button', { name: /Apple cart|Bookworm/ })).toHaveCount(0);
+
+  // The quick launcher keeps the steps after the messages have gone, newest first.
+  for (const name of [/Bookworm/, /Apple cart/]) {
+    await page.locator('[data-palette]:visible').first().click();
+    await page.getByRole('option', { name: 'Undo: Delete transaction' }).click();
+    await expect(page.getByRole('button', { name })).toBeVisible();
+  }
+});
+
 test('the N key opens the add sheet, and Escape closes it', async ({ page, isMobile }) => {
   test.skip(isMobile, 'No keyboard on a phone');
   await demo(page);

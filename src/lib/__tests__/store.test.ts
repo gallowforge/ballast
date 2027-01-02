@@ -9,7 +9,7 @@ import {
 } from '../backup';
 import { emptyData } from '../defaults';
 import { parseCSV } from '../import/csv';
-import { addTxn, setSettings } from '../store/ops';
+import { addTxn, deleteTxns, setSettings } from '../store/ops';
 import { memoryPersistence } from '../store/persist';
 import * as store from '../store/store';
 import { data, savings, spending, txn, wallet } from './fixtures';
@@ -96,6 +96,49 @@ describe('the store', () => {
     let n = 0;
     while (store.undo()) n++;
     expect(n).toBe(20);
+  });
+
+  it('undoes the change a message names only while nothing newer has come after it', async () => {
+    const two = data({
+      accounts: [spending],
+      txns: [
+        txn({ id: 'A', date: '2026-11-01', amount: 1 }),
+        txn({ id: 'B', date: '2026-11-01', amount: 2 }),
+      ],
+    });
+    const ids = () => store.getState().txns.map((t) => t.id);
+    await store.start(memoryPersistence(two), () => '2026-11-08');
+    store.apply(deleteTxns(['A']), 'Delete A');
+    const a = store.lastChange()!;
+    store.apply(deleteTxns(['B']), 'Delete B');
+    const b = store.lastChange()!;
+    expect(store.undo(a)).toBe(false);
+    expect(ids()).toEqual([]);
+    expect(store.undo(b)).toBe(true);
+    expect(ids()).toEqual(['B']);
+    // B is back as it was, so the deletion of A is the newest change again.
+    expect(store.undo(a)).toBe(true);
+    expect(ids()).toEqual(['A', 'B']);
+    expect(store.undo(a)).toBe(false);
+  });
+
+  it('never throws away a change that was made without a label', async () => {
+    await store.start(memoryPersistence(data({ accounts: [spending] })), () => '2026-11-08');
+    store.apply(setSettings({ cycleDay: 5 }), 'Payday');
+    const payday = store.lastChange()!;
+    store.apply(setSettings({ name: 'New' }));
+    expect(store.lastChange()).toBeNull();
+    expect(store.undo(payday)).toBe(false);
+    expect(store.canUndo()).toBeNull();
+    expect(store.getState().settings).toMatchObject({ name: 'New', cycleDay: 5 });
+  });
+
+  it('gives a change that changed nothing no step to undo', async () => {
+    await store.start(memoryPersistence(), () => '2026-11-08');
+    store.apply(setSettings({ name: 'A' }), 'Name');
+    store.apply((d) => d, 'Nothing');
+    expect(store.lastChange()).toBeNull();
+    expect(store.canUndo()).toBe('Name');
   });
 
   it('wipes everything', async () => {

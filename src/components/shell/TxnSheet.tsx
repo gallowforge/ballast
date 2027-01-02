@@ -6,8 +6,9 @@ import { CURRENCIES, currency } from '@/lib/money/currency';
 import type { LedgerData, Txn, TxnKind } from '@/lib/model';
 import { rateFor } from '@/lib/ledger';
 import { parseQuickAdd } from '@/lib/quick-add';
+import { undoAction } from '@/lib/client';
 import { addAccount, addTxn, deleteTxns, learnRule, updateTxn } from '@/lib/store/ops';
-import { apply, getState, undo } from '@/lib/store/store';
+import { apply, getState } from '@/lib/store/store';
 import { uid } from '@/lib/ids';
 import { AmountInput, CategoryPicker, Field, Segmented, fromInput, toInput } from '../ui/Controls';
 import { Icon } from '../ui/Icon';
@@ -207,8 +208,8 @@ export function TxnSheet({ data, today }: Props) {
     };
     if (editing) {
       const changedCategory = editing.categoryId !== input.categoryId && input.categoryId;
-      apply(updateTxn(editing.id, { ...input, source: editing.source }), 'Edit');
-      toast({ message: 'Saved', tone: 'good', action: { label: 'Undo', run: () => undo() } });
+      apply(updateTxn(editing.id, { ...input, source: editing.source }), 'Edit transaction');
+      toast({ message: 'Saved', tone: 'good', action: undoAction() });
       if (changedCategory && editing.source === 'import') {
         const raw = editing.note ?? editing.payee;
         // Counted after the edit, so the transaction just saved is not one of the others.
@@ -222,7 +223,7 @@ export function TxnSheet({ data, today }: Props) {
                 message: learned.others
                   ? `Put ${learned.others} more from ${input.payee} in ${name}, now and in future imports?`
                   : `Put ${input.payee} in ${name} in future imports too?`,
-                action: { label: 'Yes', run: () => apply(learned.op, 'Learn rule') },
+                action: { label: 'Yes', run: () => apply(learned.op, 'Remember category') },
                 ms: 9000,
               }),
             350,
@@ -230,11 +231,11 @@ export function TxnSheet({ data, today }: Props) {
         }
       }
     } else {
-      apply(addTxn({ ...input, source: 'manual' }), 'Add');
+      apply(addTxn({ ...input, source: 'manual' }), 'Add transaction');
       toast({
         message: `Added ${formatMoney(amount!, code)}${input.payee ? ` · ${input.payee}` : ''}`,
         tone: 'good',
-        action: { label: 'Undo', run: () => undo() },
+        action: undoAction(),
       });
     }
     if (another) {
@@ -249,11 +250,11 @@ export function TxnSheet({ data, today }: Props) {
 
   const remove = () => {
     if (!editing) return;
-    apply(deleteTxns([editing.id]), 'Delete');
+    apply(deleteTxns([editing.id]), 'Delete transaction');
     setOpen(false);
     toast({
       message: `Deleted ${editing.payee || 'transaction'}`,
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
 

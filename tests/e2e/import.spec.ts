@@ -70,6 +70,14 @@ test('an import can be undone from the history', async ({ page }) => {
   await expect(page.getByText('A clean page.')).toBeVisible();
 });
 
+test('taking back an import can itself be undone', async ({ page }) => {
+  await open(page, 'import/');
+  await importIntoNewAccount(page, 'sample-statement.csv');
+  await page.getByRole('button', { name: 'Undo this import' }).click();
+  await page.getByRole('status').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText(`${expected.rows} transactions`)).toBeVisible();
+});
+
 const PNG = Buffer.from(
   '89504e470d0a1a0a0000000d4948445200000028000000280103000000b6302a2e0000000c504c5445ff000019e2093700',
   'hex',

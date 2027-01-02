@@ -365,18 +365,19 @@ export const undoImport =
   (importId: string): Op =>
   (d) => {
     const batch = d.imports.find((b) => b.id === importId);
-    const prev = batch?.prevOpening;
+    if (!batch) return d;
+    const prev = batch.prevOpening;
     // The starting balance goes back only while it is still the one this import gave. An import
     // from before that was kept is known by its first day.
     const given = (amount: Minor, on: ISODate) =>
-      batch?.opening
+      batch.opening
         ? amount === batch.opening.amount && on === batch.opening.on
-        : on === batch?.from;
+        : on === batch.from;
     return {
       ...d,
       accounts: prev
         ? d.accounts.map((a) =>
-            a.id === batch!.accountId && given(a.opening, a.openedOn)
+            a.id === batch.accountId && given(a.opening, a.openedOn)
               ? { ...a, opening: prev.amount, openedOn: prev.on }
               : a,
           )
@@ -388,8 +389,8 @@ export const undoImport =
         .map((b) =>
           prev &&
           b.prevOpening &&
-          b.accountId === batch!.accountId &&
-          b.at >= batch!.at &&
+          b.accountId === batch.accountId &&
+          b.at >= batch.at &&
           given(b.prevOpening.amount, b.prevOpening.on)
             ? { ...b, prevOpening: prev }
             : b,

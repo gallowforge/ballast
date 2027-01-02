@@ -7,6 +7,7 @@ import { describeCadence, monthlyEquivalent, nextDue, upcoming } from '@/lib/cal
 import { runway } from '@/lib/calc/runway';
 import { accountMap, categoryMap, savingsAccounts, spendingAccounts } from '@/lib/ledger';
 import type { Recurring, Salary, Unit } from '@/lib/model';
+import { undoAction } from '@/lib/client';
 import {
   addRecurring,
   payRecurring,
@@ -17,7 +18,7 @@ import {
   setSettings,
   updateRecurring,
 } from '@/lib/store/ops';
-import { apply, undo } from '@/lib/store/store';
+import { apply } from '@/lib/store/store';
 import { toast } from '@/lib/bus';
 import { currency } from '@/lib/money/currency';
 import { url } from '@/lib/site';
@@ -300,12 +301,12 @@ export default function PlanScreen() {
                           autoPost: false,
                           lastPostedOn: sg.last,
                         }),
-                        'Track',
+                        'Track recurring',
                       );
                       toast({
                         message: `${sg.payee} is on the list now. You'll see it coming.`,
                         tone: 'good',
-                        action: { label: 'Undo', run: () => undo() },
+                        action: undoAction(),
                       });
                     }}
                   >
@@ -338,11 +339,11 @@ export default function PlanScreen() {
                     type="button"
                     class="link text-sm"
                     onClick={() => (
-                      apply(payRecurring(data, u.recurring.id, u.date), 'Pay'),
+                      apply(payRecurring(data, u.recurring.id, u.date), 'Tick off payment'),
                       toast({
                         message: `Ticked off: ${u.recurring.name}`,
                         tone: 'good',
-                        action: { label: 'Undo', run: () => undo() },
+                        action: undoAction(),
                       })
                     )}
                   >
@@ -404,18 +405,16 @@ function SalarySheet({
   const save = () => {
     if (!ok) return;
     const changedDay = day !== data.settings.cycleDay;
-    apply(setSettings({ cycleDay: day }), 'Salary');
-    apply(
-      setSalary({
-        active,
-        amount: value!,
-        fromAccountId: from,
-        toAccountId: to,
-        autoPost: auto,
-        startedOn: salary?.startedOn ?? today,
-        lastPostedOn: salary && !changedDay ? salary.lastPostedOn : cycleOf(today, day).start,
-      }),
-    );
+    const change = setSalary({
+      active,
+      amount: value!,
+      fromAccountId: from,
+      toAccountId: to,
+      autoPost: auto,
+      startedOn: salary?.startedOn ?? today,
+      lastPostedOn: salary && !changedDay ? salary.lastPostedOn : cycleOf(today, day).start,
+    });
+    apply((d) => change(setSettings({ cycleDay: day })(d)), 'Change salary');
     onClose();
     toast({
       message: active ? `Salary set to ${formatMoney(value!, base)} a month` : 'Salary paused',
@@ -570,7 +569,7 @@ function BudgetSheet({
               onClick={() => {
                 apply(removeBudget(existing.categoryId), 'Remove budget');
                 onClose();
-                toast({ message: 'Budget removed', action: { label: 'Undo', run: () => undo() } });
+                toast({ message: 'Budget removed', action: undoAction() });
               }}
             >
               <Icon name="trash" size={17} /> Remove
@@ -581,7 +580,7 @@ function BudgetSheet({
             class="btn btn-primary"
             disabled={!value || !cat}
             onClick={() => {
-              apply(setBudget(cat, value!, rollover, today), 'Budget');
+              apply(setBudget(cat, value!, rollover, today), 'Set budget');
               onClose();
               toast({ message: 'Budget saved', tone: 'good' });
             }}
@@ -728,7 +727,7 @@ function RecurringSheet({
     toast({
       message: editing ? 'Saved' : `Added ${payload.name}`,
       tone: 'good',
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
   return (
@@ -747,7 +746,7 @@ function RecurringSheet({
                 onClose();
                 toast({
                   message: `Removed ${editing.name}`,
-                  action: { label: 'Undo', run: () => undo() },
+                  action: undoAction(),
                 });
               }}
             >

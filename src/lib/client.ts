@@ -1,10 +1,10 @@
 /** Starts the store in the browser and handles the URL switches (?demo=1, ?add=1). */
 import { backupFileName, backupJSON } from './backup';
-import { toast } from './bus';
+import { toast, type ToastInput } from './bus';
 import { today } from './dates';
 import { untouched } from './defaults';
 import { browserPersistence } from './store/persist';
-import { apply, flushSync, getState, start } from './store/store';
+import { apply, canUndo, flushSync, getState, lastChange, start, undo } from './store/store';
 import { replaceAll } from './store/ops';
 
 let booted: Promise<void> | null = null;
@@ -71,6 +71,20 @@ export function download(name: string, text: string, type: string): void {
 export function exportBackup(): void {
   download(backupFileName(), backupJSON(getState()), 'application/json');
   toast({ message: 'Backup saved', tone: 'good' });
+}
+
+/** The Undo button for a message about the change just made. It takes back that change only. */
+export function undoAction(): ToastInput['action'] {
+  const id = lastChange();
+  if (id === null) return undefined;
+  const run = () => {
+    if (!undo(id))
+      toast({
+        tone: 'warn',
+        message: `Not undone: something newer has changed since.${canUndo() ? ' The quick launcher undoes the newest change first.' : ''}`,
+      });
+  };
+  return { label: 'Undo', run };
 }
 
 export async function loadDemo(): Promise<void> {

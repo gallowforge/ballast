@@ -16,8 +16,9 @@ import type { BudgetState } from '@/lib/calc/budgets';
 import type { Insight } from '@/lib/calc/insights';
 import type { Upcoming } from '@/lib/calc/recurring';
 import type { Account, Category, LedgerData, Txn } from '@/lib/model';
+import { undoAction } from '@/lib/client';
 import { addRecurring, dismiss } from '@/lib/store/ops';
-import { apply, undo } from '@/lib/store/store';
+import { apply } from '@/lib/store/store';
 import { url } from '@/lib/site';
 import { Icon } from '../ui/Icon';
 import { Money } from '../ui/Money';
@@ -242,7 +243,7 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
     toast({
       message: `${s.payee} is on the list now. You'll see it coming.`,
       tone: 'good',
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
   const tone = TONE[i.tone];
@@ -262,7 +263,7 @@ export function InsightCard({ i, compact }: { i: Insight; compact?: boolean }) {
         <button
           type="button"
           class="tap text-subtle hover:text-fg font-bold"
-          onClick={() => apply(dismiss(i.id), 'Dismiss')}
+          onClick={() => apply(dismiss(i.id), 'Dismiss note')}
         >
           Not now
         </button>

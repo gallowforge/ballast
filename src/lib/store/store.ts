@@ -24,7 +24,9 @@ function stamp(): number {
   return lastStamp;
 }
 const listeners = new Set<Listener>();
-const history: { data: LedgerData; label: string }[] = [];
+const history: { id: number; data: LedgerData; label: string }[] = [];
+let lastId = 0;
+let latest: number | null = null;
 
 function notify() {
   for (const l of listeners) l();
@@ -109,27 +111,41 @@ export function start(p: Persistence, now: () => string = () => todayISO()): Pro
   return starting;
 }
 
-/** Applies a change, saves it, and (with a label) remembers the old version for undo. */
+/**
+ * Applies a change, saves it, and (with a label) remembers the old version for undo. A step back
+ * restores a whole earlier version, so a change without a label ends the steps before it: one of
+ * them would throw it away.
+ */
 export function apply(op: Op, label?: string): LedgerData {
   const before = state;
+  latest = null;
   state = op(state);
   if (state === before) return state;
   if (label) {
-    history.push({ data: before, label });
+    latest = ++lastId;
+    history.push({ id: latest, data: before, label });
     if (history.length > 20) history.shift();
-  }
+  } else history.length = 0;
   notify();
   void persist();
   return state;
 }
 
+/** The step that takes back the change just applied; null when it has none. */
+export function lastChange(): number | null {
+  return latest;
+}
+
+/** The label of the newest change that can be taken back. */
 export function canUndo(): string | null {
   return history[history.length - 1]?.label ?? null;
 }
 
-export function undo(): boolean {
-  const last = history.pop();
-  if (!last) return false;
+/** Takes back the newest change. With an id, only while that change is still the newest. */
+export function undo(id?: number): boolean {
+  const last = history[history.length - 1];
+  if (!last || (id !== undefined && last.id !== id)) return false;
+  history.pop();
   state = last.data;
   notify();
   void persist();

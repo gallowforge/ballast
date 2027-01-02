@@ -4,8 +4,9 @@ import { floorTo, formatMoney } from '@/lib/money/money';
 import { currency } from '@/lib/money/currency';
 import { runway } from '@/lib/calc/runway';
 import { describeCadence } from '@/lib/calc/recurring';
+import { undoAction } from '@/lib/client';
 import { setSalary, setTarget } from '@/lib/store/ops';
-import { apply, undo } from '@/lib/store/store';
+import { apply } from '@/lib/store/store';
 import { toast } from '@/lib/bus';
 import { url } from '@/lib/site';
 import { RoadView, roadHorizon } from '../charts/RoadView';
@@ -222,7 +223,7 @@ export default function RunwayScreen() {
                       toast({
                         message: `Salary set to ${formatMoney(value, base)} a month`,
                         tone: 'good',
-                        action: { label: 'Undo', run: () => undo() },
+                        action: undoAction(),
                       });
                     }}
                   >
@@ -441,7 +442,7 @@ function TargetSheet({
               onClick={() => {
                 apply(setTarget(null), 'Remove target');
                 onClose();
-                toast({ message: 'Date removed', action: { label: 'Undo', run: () => undo() } });
+                toast({ message: 'Date removed', action: undoAction() });
               }}
             >
               <Icon name="trash" size={17} /> Remove
@@ -458,7 +459,7 @@ function TargetSheet({
                   date,
                   floor: fromInput(floor, base) ?? 0,
                 }),
-                'Target',
+                'Change target',
               );
               onClose();
               toast({ message: 'Saved. The flag is on the road.', tone: 'good' });

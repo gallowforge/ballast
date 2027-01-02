@@ -21,8 +21,8 @@ import {
   updateAccount,
   updateCategory,
 } from '@/lib/store/ops';
-import { apply, undo, wipe } from '@/lib/store/store';
-import { download, exportBackup, loadDemo, protect } from '@/lib/client';
+import { apply, wipe } from '@/lib/store/store';
+import { download, exportBackup, loadDemo, protect, undoAction } from '@/lib/client';
 import { toast } from '@/lib/bus';
 import { SITE, url } from '@/lib/site';
 import {
@@ -121,6 +121,7 @@ export default function SettingsScreen() {
               onChange={(e) =>
                 apply(
                   setSettings({ name: (e.target as HTMLInputElement).value.trim().slice(0, 40) }),
+                  'Change name',
                 )
               }
             />
@@ -137,7 +138,7 @@ export default function SettingsScreen() {
               onChange={(e) =>
                 apply(
                   setSettings({ cycleDay: Number((e.target as HTMLSelectElement).value) }),
-                  'Payday',
+                  'Change payday',
                 )
               }
             >
@@ -162,7 +163,12 @@ export default function SettingsScreen() {
               class="select"
               value={base}
               disabled={data.txns.length > 0}
-              onChange={(e) => apply(setSettings({ base: (e.target as HTMLSelectElement).value }))}
+              onChange={(e) =>
+                apply(
+                  setSettings({ base: (e.target as HTMLSelectElement).value }),
+                  'Change currency',
+                )
+              }
             >
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -278,7 +284,7 @@ export default function SettingsScreen() {
             // The rate is saved, and shown back, in one plain form: "0,92" as "0.92".
             const rate = typedRate(rateValue);
             if (!rate || rateCode === base) return;
-            apply(setRate(rateCode, rate, todayISO()), 'Rate');
+            apply(setRate(rateCode, rate, todayISO()), 'Set rate');
             setRateValue('');
             toast({
               message: `Saved: 1 ${rateCode} = ${rate} ${currency(base).label}`,
@@ -549,12 +555,12 @@ export default function SettingsScreen() {
                 type="button"
                 class="btn btn-soft"
                 onClick={() => {
-                  apply(replaceAll(mergeData(data, restore!.data)!), 'Merge backup');
+                  apply(replaceAll(mergeData(data, restore!.data)!), 'Add from backup');
                   setRestore(null);
                   toast({
                     message: 'Backup merged in',
                     tone: 'good',
-                    action: { label: 'Undo', run: () => undo() },
+                    action: undoAction(),
                   });
                 }}
               >
@@ -577,7 +583,7 @@ export default function SettingsScreen() {
                 toast({
                   message: 'Backup restored',
                   tone: 'good',
-                  action: { label: 'Undo', run: () => undo() },
+                  action: undoAction(),
                 });
               }}
             >
@@ -696,7 +702,7 @@ function AccountSheet({
     toast({
       message: editing ? 'Account saved' : `Added ${payload.name}`,
       tone: 'good',
-      action: { label: 'Undo', run: () => undo() },
+      action: undoAction(),
     });
   };
   return (
@@ -716,7 +722,7 @@ function AccountSheet({
                   onClose();
                   toast({
                     message: `Deleted ${editing.name}`,
-                    action: { label: 'Undo', run: () => undo() },
+                    action: undoAction(),
                   });
                 }}
               >
@@ -865,7 +871,7 @@ function CategorySheet({ item, onClose }: { item: Category | 'new' | null; onClo
                 onClose();
                 toast({
                   message: `Deleted ${editing.name}`,
-                  action: { label: 'Undo', run: () => undo() },
+                  action: undoAction(),
                 });
               }}
             >
