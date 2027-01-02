@@ -5,7 +5,7 @@ import SiteFooter from '@/components/frame/SiteFooter.astro';
 import { Money } from '@/components/ui/Money';
 import { RoadView, roadHorizon } from '@/components/charts/RoadView';
 import { buildDemo } from '@/lib/demo';
-import { formatMonth, formatShort, plural, today as todayISO } from '@/lib/dates';
+import { formatLong, formatMonth, formatShort, plural } from '@/lib/dates';
 import { cycleSummary } from '@/lib/calc/cycle';
 import { runway } from '@/lib/calc/runway';
 import { formatMinor, formatMoney } from '@/lib/money/money';
@@ -16,8 +16,9 @@ import sample from '../../public/samples/sample-statement.csv?raw';
 import { url } from '@/lib/site';
 
 // Everything below is the real engine, run on the made-up demo and the sample statement at build
-// time. No dates are written into the copy: they come from the engine.
-const today = todayISO();
+// time. The day is a fixed example, the one in the README's pictures: the day of the build would
+// stay on the page as "today" until the next one.
+const today = '2026-11-18';
 const demo = buildDemo(today);
 const s = cycleSummary(demo, today);
 const r = runway(demo, today);
@@ -102,7 +103,10 @@ const rec = statement.reconciliation;
           </span>
           {plural(r.periods, 'salary', 'salaries')} of {formatMoney(r.monthly, base)}.
         </span>
-        <span>Alex is made up. The road is drawn by the same engine you get.</span>
+        <span>
+          Alex is made up, and the day is an example: {formatLong(today)}. The road is drawn by the
+          same engine you get.
+        </span>
       </p>
     </section>
 
@@ -129,7 +133,7 @@ const rec = statement.reconciliation;
           <Money value={s.perDay} code={base} />
         </p>
         <p class="serif mt-3 max-w-[30ch] text-[1.2rem] text-muted italic">
-          is Alex’s to spend today, and the month still ends calmly.
+          is Alex’s to spend that day, and the month still ends calmly.
         </p>
       </div>
       <div class="lg:pt-24">

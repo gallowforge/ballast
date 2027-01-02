@@ -8,6 +8,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 
 - **No day to run out on in the first week of a month.** One day's shopping spread over the whole month made Home open on an alarm. The day is named once a week has passed.
 - The browser tests use a port of their own (4391) and never a server that is already running, which could have been the development one.
+- The landing page shows Alex's books on one example day and says so, instead of the day the site happened to be built.
 
 ### Fixed
 
