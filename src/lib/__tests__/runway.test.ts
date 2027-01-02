@@ -170,7 +170,7 @@ describe('runway without a salary', () => {
   const history = data({
     accounts: [{ ...spending, opening: 1_000_000 }],
     txns: [
-      txn({ date: '2026-08-10', amount: 300_000 }),
+      txn({ date: '2026-08-05', amount: 300_000 }),
       txn({ date: '2026-09-10', amount: 300_000 }),
       txn({ date: '2026-10-10', amount: 300_000 }),
       txn({ date: '2026-10-15', amount: 60_000, kind: 'income' }),
@@ -191,10 +191,28 @@ describe('runway without a salary', () => {
     expect(r.runOut).toBe('2026-12-01');
   });
 
+  it('does not take part of a month for a full one', () => {
+    // First used on the 20th, 100.00 a day since then.
+    const days = Array.from({ length: 12 }, (_, i) =>
+      txn({ date: `2026-10-${20 + i}`, amount: 10_000 }),
+    );
+    const d = data({ accounts: [{ ...spending, opening: 300_000 }], txns: days });
+    expect(averageBurn(d, '2026-11-18')).toEqual({ burn: 0, months: 0 });
+    expect(runway(d, '2026-11-18')).toMatchObject({ needs: 'pace', lasts: false });
+    const november = txn({ date: '2026-11-10', amount: 250_000 });
+    expect(averageBurn({ ...d, txns: [...days, november] }, '2026-12-02')).toEqual({
+      burn: 250_000,
+      months: 1,
+    });
+  });
+
   it('lasts when you earn more than you spend', () => {
     const d = data({
-      accounts: [{ ...spending, opening: 100_000 }],
-      txns: [txn({ date: '2026-10-10', amount: 50_000, kind: 'income' })],
+      accounts: [
+        { ...savings, opening: 0 },
+        { ...spending, opening: 100_000 },
+      ],
+      txns: [txn({ date: '2026-10-05', amount: 50_000, kind: 'income' })],
     });
     expect(runway(d, '2026-11-10')).toMatchObject({
       mode: 'average',
@@ -220,6 +238,20 @@ describe('runway without a salary', () => {
     const r = runway(d, '2026-11-10');
     expect(r).toMatchObject({ mode: 'average', needs: 'savings', lasts: false, target: null });
     expect(r.points).toEqual([]);
+  });
+
+  it('says nothing about savings that are not there', () => {
+    const d = data({
+      accounts: [{ ...spending, opening: 100_000 }],
+      txns: [
+        txn({ date: '2026-10-02', amount: 50_000, kind: 'income' }),
+        txn({ date: '2026-10-05', amount: 30_000 }),
+      ],
+    });
+    expect(runway(d, '2026-11-10')).toMatchObject({ needs: 'savings', lasts: false });
+    // With more going out than coming in there is a pace, and how far the money goes is known.
+    const spent = { ...d, txns: [...d.txns, txn({ date: '2026-10-08', amount: 40_000 })] };
+    expect(runway(spent, '2026-11-10')).toMatchObject({ needs: null, monthly: 20_000 });
   });
 
   it('waits for a salary or a full month before taking a pace', () => {

@@ -72,7 +72,11 @@ export interface RunwayOptions {
 
 const TEN_YEARS = 120;
 
-/** Average net outflow per month over the last three full months that hold data. */
+/**
+ * Average net outflow per month over the last three full months that hold data. The month the
+ * entries begin in is a full one only when they begin in its first week: twelve days of spending
+ * are not a month of it.
+ */
 export function averageBurn(data: LedgerData, today: ISODate): { burn: Minor; months: number } {
   const day = data.settings.cycleDay;
   const first = data.txns.reduce<ISODate | null>((m, t) => (!m || t.date < m ? t.date : m), null);
@@ -82,7 +86,7 @@ export function averageBurn(data: LedgerData, today: ISODate): { burn: Minor; mo
   const current = cycleOf(today, day);
   for (let i = 1; i <= 3; i++) {
     const c = cycleOf(addMonths(current.start, -i), day);
-    if (c.end < first) break;
+    if (addDays(c.start, 6) < first) break;
     total += spending(data, c.start, c.end) - income(data, c.start, c.end);
     months++;
   }
@@ -264,8 +268,10 @@ function averageRunway(
   const { burn, months } = averageBurn(data, today);
   const day = data.settings.cycleDay;
   // Nothing saved and nothing going out says nothing about how far money goes; neither does a
-  // pace taken from no full month at all. Say what is missing instead of "it lasts".
-  const needs = start <= 0 && burn <= 0 ? 'savings' : months === 0 ? 'pace' : null;
+  // pace taken from no full month at all, or more coming in than going out with no savings account
+  // to speak of. Say what is missing instead of "it lasts".
+  const idle = burn <= 0 && (start <= 0 || (months > 0 && !savingsAccounts(data).length));
+  const needs = idle ? 'savings' : months === 0 ? 'pace' : null;
   if (needs)
     return {
       mode: 'average',

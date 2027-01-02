@@ -248,7 +248,7 @@ describe('runway without a salary, at the edges', () => {
   const pace = (start: number, burn: number, p: Partial<LedgerData> = {}) =>
     data({
       accounts: [{ ...spending, opening: start + burn }],
-      txns: [txn({ date: '2026-10-10', amount: burn })],
+      txns: [txn({ date: '2026-10-05', amount: burn })],
       ...p,
     });
   const month = (date: string, delta: number) => ({
@@ -305,23 +305,25 @@ describe('runway without a salary, at the edges', () => {
       accounts: [spending],
       txns: [
         txn({ date: '2026-10-10', amount: 300_000 }),
-        txn({ date: '2026-08-10', amount: 300_000 }),
+        txn({ date: '2026-08-05', amount: 300_000 }),
         txn({ date: '2026-09-10', amount: 300_000 }),
         txn({ date: '2026-10-15', amount: 60_000, kind: 'income' }),
       ],
     });
     expect(averageBurn(d, '2026-11-10')).toEqual({ burn: 280_000, months: 3 });
   });
-  it('counts a month whose only entry is on its last day', () => {
-    const d = data({
-      accounts: [spending],
-      txns: [
-        txn({ date: '2026-08-31', amount: 300_000 }),
-        txn({ date: '2026-09-10', amount: 300_000 }),
-        txn({ date: '2026-10-10', amount: 300_000 }),
-      ],
-    });
-    expect(averageBurn(d, '2026-11-10')).toEqual({ burn: 300_000, months: 3 });
+  it('counts a first month that began in its first week, and not one that began later', () => {
+    const from = (first: string) =>
+      data({
+        accounts: [spending],
+        txns: [
+          txn({ date: first, amount: 60_000 }),
+          txn({ date: '2026-09-10', amount: 300_000 }),
+          txn({ date: '2026-10-31', amount: 300_000 }),
+        ],
+      });
+    expect(averageBurn(from('2026-08-07'), '2026-11-10')).toEqual({ burn: 220_000, months: 3 });
+    expect(averageBurn(from('2026-08-08'), '2026-11-10')).toEqual({ burn: 300_000, months: 2 });
   });
 
   it('walks the average month down to nothing, month by month', () => {
@@ -444,9 +446,13 @@ describe('runway without a salary, at the edges', () => {
   });
 
   it('projects nothing when as much comes in as goes out, or more', () => {
+    const accounts = [
+      { ...savings, opening: 0 },
+      { ...spending, opening: 100_000 },
+    ];
     const more = data({
-      accounts: [{ ...spending, opening: 100_000 }],
-      txns: [txn({ date: '2026-10-10', amount: 50_000, kind: 'income' })],
+      accounts,
+      txns: [txn({ date: '2026-10-05', amount: 50_000, kind: 'income' })],
       target: { date: '2027-03-01', floor: 0, label: 'T' },
     });
     const r = runway(more, '2026-11-10');
@@ -455,9 +461,9 @@ describe('runway without a salary, at the edges', () => {
     expect(r.target).toMatchObject({ periods: 4, balanceAt: 150_000, periodsShort: 0 });
 
     const even = data({
-      accounts: [{ ...spending, opening: 100_000 }],
+      accounts,
       txns: [
-        txn({ date: '2026-10-10', amount: 50_000, kind: 'income' }),
+        txn({ date: '2026-10-05', amount: 50_000, kind: 'income' }),
         txn({ date: '2026-10-12', amount: 50_000 }),
       ],
     });

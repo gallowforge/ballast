@@ -21,6 +21,8 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Payees in scripts other than Latin.** Two different ones with the same date and amount were taken for the same statement line, and the second was left out as "imported before". Their repeating payments, and those of a name like "O2", were never noticed. Statements imported with an earlier version are still recognised.
 - **Repeating payments were found too easily.** Visits three to eleven days apart passed for a weekly payment, and one charge fifty times the usual for its new price. Every gap now has to be within 15%, and a new price within half of the old one.
 - **The largest salary that reaches your date could run out long before it.** The check added up everything until the date, so a large sum arriving late paid for salaries before it, and the verdict said "reaches". Every payday and every cost is now checked on the way, and a cost that cannot be met ends the road.
+- **A first month that began halfway counted as a full one** in the average month, so twelve days of spending could pass for a month of it. It now counts only when your entries begin in its first week.
+- **Home said "Your savings keep up with you" with no savings account**, as soon as more came in than went out, which is what importing the sample statement looks like. It now asks for your savings instead.
 
 ## 1.3.1 (2026-12-24)
 
