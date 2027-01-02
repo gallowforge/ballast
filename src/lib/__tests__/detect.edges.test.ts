@@ -349,7 +349,7 @@ describe('a very long file', () => {
   it('is measured without running out of stack', () => {
     const rows = Array.from({ length: 200_000 }, () => ['2026-11-08', 'Coffee', '-1.00']);
     expect(detectMapping(rows).columns).toEqual(['date', 'description', 'amount']);
-  });
+  }, 60_000); // instrumented for a mutation run, 200,000 rows take longer than the usual five seconds
 });
 
 describe('what blocks an import', () => {
