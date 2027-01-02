@@ -185,10 +185,10 @@ function salaryRunway(
         periods++;
       } else if (!runOut) runOut = e.date;
     } else if (delta < 0 && !runOut && bal + delta < floor) runOut = e.date;
-    // Nothing is ever paid with money that is not there.
+    // Nothing is ever paid with money that is not there. A cost is listed at what is due.
     if (delta < 0) delta = -Math.min(-delta, Math.max(0, bal));
     bal += delta;
-    applied.push({ ...e, delta });
+    applied.push(e.kind === 'salary' ? { ...e, delta } : e);
     points.push({ date: e.date, balance: bal });
   }
 

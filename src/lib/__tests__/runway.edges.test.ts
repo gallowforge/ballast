@@ -184,9 +184,9 @@ describe('runway with a salary, at the edges', () => {
       const target = { date: '2027-02-15', floor: 50_000, label: 'T' };
       const r = runway(plan({ target, recurring: [bill] }), '2026-11-10');
       expect(r).toMatchObject({ runOut: '2026-12-20', periods: 1, lastFull: '2026-12-01' });
-      // What is there is used up, and never more than that.
-      expect(r.events.find((e) => e.kind === 'cost')!.delta).toBe(-800_000);
+      // What is there is used up, and never more than that. The cost stays listed in full.
       expect(Math.min(...r.points.map((p) => p.balance))).toBe(0);
+      expect(r.events.find((e) => e.kind === 'cost')!.delta).toBe(-900_000);
       expect(r.target).toMatchObject({ status: 'short', periods: 3, sustainable: 16_666 });
       // Before the first payday no salary, however small, makes room for it.
       const now = { ...bill, amount: 960_000, startOn: '2026-11-20' };
