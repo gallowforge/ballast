@@ -1,5 +1,5 @@
 import { currency } from './currency';
-import { normalizeNumber, type Minor } from './money';
+import { normalizeNumber, numberStyle, type Minor } from './money';
 
 /**
  * Exchange rates are kept as decimal strings ("0.9215" = 1 USD is 0.9215 EUR) and applied with
@@ -12,11 +12,12 @@ export interface Fraction {
 }
 
 /**
- * Reads a typed rate with the same rules as a typed amount: "0.9215", "0,9215", "1,234.5",
- * Arabic-Indic digits. Null for zero, a sign, more than twelve decimals, or anything else.
+ * Reads a written rate: "0.9215", "0,9215", "1,234.5", Arabic-Indic digits. Null for zero, a sign,
+ * more than twelve decimals, or anything else. `commaDecimal` is for what a person typed in a
+ * language that writes decimals with a comma; a stored rate never depends on the reader.
  */
-export function parseRate(input: string): Fraction | null {
-  const m = /^(\d*)(?:\.(\d*))?$/.exec(normalizeNumber(input));
+export function parseRate(input: string, commaDecimal = false): Fraction | null {
+  const m = /^(\d*)(?:\.(\d*))?$/.exec(normalizeNumber(input, commaDecimal));
   if (!m || (!m[1] && !m[2])) return null;
   const whole = m[1] || '0';
   const frac = m[2] ?? '';
@@ -31,14 +32,19 @@ export function parseRate(input: string): Fraction | null {
  * "0.92", "1,234.50" becomes "1234.5"), so what was saved can be read only one way. Null when the
  * text is not a rate.
  */
-export function normalizeRate(input: string): string | null {
-  const r = parseRate(input);
+export function normalizeRate(input: string, commaDecimal = false): string | null {
+  const r = parseRate(input, commaDecimal);
   if (!r) return null;
   const places = r.den.toString().length - 1;
   const digits = r.num.toString().padStart(places + 1, '0');
   const whole = places ? digits.slice(0, -places) : digits;
   const frac = places ? digits.slice(-places).replace(/0+$/, '') : '';
   return frac ? `${whole}.${frac}` : whole;
+}
+
+/** A rate a person typed, by the same rules as a typed amount, in the form it is stored. */
+export function typedRate(input: string): string | null {
+  return normalizeRate(input, numberStyle().decimal === ',');
 }
 
 function divRound(n: bigint, d: bigint): bigint {

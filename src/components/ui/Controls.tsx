@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useId } from 'preact/hooks';
 import { currency } from '@/lib/money/currency';
-import { formatMinor, parseTyped } from '@/lib/money/money';
+import { formatTyped, parseTyped } from '@/lib/money/money';
 import type { Category } from '@/lib/model';
 import { Icon } from './Icon';
 
@@ -130,7 +130,7 @@ export function AmountInput({
         class={`input pr-16 ${big ? 'input-amount' : ''}`}
         inputMode="decimal"
         autoComplete="off"
-        placeholder={placeholder ?? formatMinor(0, c.exp, { group: false })}
+        placeholder={placeholder ?? formatTyped(0, c.exp)}
         value={value}
         aria-invalid={invalid || undefined}
         aria-label={label}
@@ -145,7 +145,7 @@ export function AmountInput({
 
 export function toInput(minor: number | undefined, code: string): string {
   if (!minor) return '';
-  return formatMinor(minor, currency(code).exp, { group: false, sign: 'never' });
+  return formatTyped(minor, currency(code).exp);
 }
 
 export function fromInput(text: string, code: string): number | null {

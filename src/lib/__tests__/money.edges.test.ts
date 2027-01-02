@@ -5,6 +5,7 @@ import {
   floorTo,
   formatCompact,
   formatMinor,
+  formatTyped,
   moneyParts,
   normalizeNumber,
   numberStyle,
@@ -76,6 +77,29 @@ describe('numbers typed where the comma is the decimal mark', () => {
     expect(parseTyped('0.123.456', 0)).toBeNull();
     expect(parseTyped('1.2345', 2, true)).toBe(123);
     expect(normalizeNumber('1.2345', true)).toBe('1.2345');
+  });
+});
+
+describe('an amount put back into a field', () => {
+  it.each([
+    ...['en', 'de', 'fr', 'de-CH', 'en-IN', 'es', 'pt-BR', 'sv', 'pl', 'ru', 'tr', 'ar'],
+    ...['fa', 'he', 'hi', 'ja', 'vi', 'id', 'da', 'nl-BE'],
+  ])('is read back as the same amount in %s', (lang) => {
+    setNumberStyle(numberStyleFor([lang]));
+    for (const exp of [0, 2, 3])
+      for (const minor of [0, 1, 50, 999, 1500, 5250, 12345, 123456, 1234567, 100000000])
+        expect([exp, parseTyped(formatTyped(minor, exp), exp)]).toEqual([exp, minor]);
+  });
+  it('has the decimal mark of the reader, no thousands marks and no sign', () => {
+    expect(formatTyped(5250, 3)).toBe('5.250');
+    expect(formatTyped(-123456789, 2)).toBe('1234567.89');
+    setNumberStyle(COMMA);
+    expect(formatTyped(5250, 3)).toBe('5,250');
+    expect(formatTyped(123456789, 2)).toBe('1234567,89');
+    expect(formatTyped(0, 2)).toBe('0,00');
+    expect(formatTyped(1234567, 0)).toBe('1234567');
+    setNumberStyle({ group: ',', decimal: '·', indian: false });
+    expect(formatTyped(150, 2)).toBe('1.50');
   });
 });
 

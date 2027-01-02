@@ -2,6 +2,13 @@
 
 Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
 
+## Unreleased
+
+### Fixed
+
+- **Amounts in a field, where the comma is the decimal mark.** A saved amount was put back into its field with a dot, so in a three-decimal currency opening and saving an entry could multiply it by a thousand. A field now shows an amount the way it is typed.
+- **A typed exchange rate with three decimals** (`1,085`) was stored as 1085 where the comma is the decimal mark. Rates are now read like typed amounts.
+
 ## 1.3.1 (2026-12-24)
 
 ### Added

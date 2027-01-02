@@ -157,6 +157,15 @@ export function parseTyped(input: string, exp: number, round = false): Minor | n
   return fromPlain(normalizeNumber(input, style.decimal === ','), exp, round);
 }
 
+/**
+ * An amount as it stands in an input field: no sign, no thousands marks, and the reader's own
+ * decimal mark, so parseTyped reads back exactly what was written.
+ */
+export function formatTyped(minor: Minor, exp: number): string {
+  const plain = formatMinor(minor, exp, { group: false, sign: 'never' });
+  return style.decimal === ',' ? plain.replace('.', ',') : plain;
+}
+
 function fromPlain(s: string, exp: number, round: boolean): Minor | null {
   const m = /^([+-])?(\d*)(?:\.(\d*))?$/.exec(s);
   if (!m) return null;
@@ -185,7 +194,7 @@ export interface FormatOptions {
 /**
  * "1,234.50" for 123450 at two decimals, with the reader's own marks ("1.234,50", "1 234,50").
  * Exact: built from the integer, not from a float. Without grouping it is the plain form a file
- * or an input field wants, always with a dot: "1234.50".
+ * wants, always with a dot: "1234.50". An input field wants formatTyped.
  */
 export function formatMinor(minor: Minor, exp: number, opts: FormatOptions = {}): string {
   const { sign = 'auto', group = true } = opts;

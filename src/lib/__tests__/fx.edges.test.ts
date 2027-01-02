@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CURRENCIES } from '../money/currency';
-import { cross, normalizeRate, parseRate } from '../money/fx';
+import { cross, normalizeRate, parseRate, typedRate } from '../money/fx';
 import { currencyForRegion, localCurrency } from '../money/locale';
+import { setNumberStyle } from '../money/money';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  setNumberStyle();
+  vi.unstubAllGlobals();
+});
 
 describe('exchange rates, at the edges', () => {
   it('takes up to twelve decimals and fifteen whole digits, and no more', () => {
@@ -16,6 +20,18 @@ describe('exchange rates, at the edges', () => {
     expect(normalizeRate('5')).toBe('5');
     expect(normalizeRate('12.0')).toBe('12');
     expect(normalizeRate('0,920')).toBe('0.92');
+  });
+  it('reads a typed rate by the decimal mark of the reader', () => {
+    expect(typedRate('1.085')).toBe('1.085');
+    expect(typedRate('1,085')).toBe('1085');
+    setNumberStyle({ group: '.', decimal: ',', indian: false });
+    expect(typedRate('1,085')).toBe('1.085');
+    expect(typedRate('0,92')).toBe('0.92');
+    expect(typedRate('1.085')).toBe('1085');
+    expect(typedRate('nothing')).toBeNull();
+    // What was stored is read the same way for everyone.
+    expect(normalizeRate('1.085')).toBe('1.085');
+    expect(parseRate('1.085')).toEqual({ num: 1085n, den: 1000n });
   });
   it('leaves an amount alone between two accounts in one currency, whatever the rates say', () => {
     expect(cross(100, 'EUR', 'EUR', '2', '4')).toBe(100);
