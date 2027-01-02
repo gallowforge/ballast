@@ -168,6 +168,7 @@ describe('the summary of an import', () => {
       out: 1_260,
       in: 5_500,
       duplicates: 2,
+      foreign: 0,
       uncategorised: 2,
     });
   });

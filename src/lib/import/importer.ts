@@ -23,9 +23,26 @@ export interface Source {
  * is read the same way: nothing depends on which bank printed it.
  */
 export function detectCurrency(text: string): string | undefined {
-  const m = /\b(?:currency|ccy)\b[\s:]*([A-Z]{3})\b/i.exec(text);
-  const code = m?.[1]?.toUpperCase();
+  for (const m of text.matchAll(/\b(?:currency|ccy)\b[\s:]*([A-Z]{3})\b/gi)) {
+    const code = m[1]!.toUpperCase();
+    if (isCurrency(code)) return code;
+  }
+  return undefined;
+}
+
+/** A currency code as a currency column holds it; undefined for anything else. */
+function codeIn(cell: string | undefined): string | undefined {
+  const code = cell?.trim().toUpperCase();
   return code && isCurrency(code) ? code : undefined;
+}
+
+/** The statement's currency: the one its currency column repeats, or else the one the text names. */
+export function currencyOf(source: Source, mapping: Mapping): string | undefined {
+  const i = mapping.columns.indexOf('currency');
+  const codes = new Set(
+    i < 0 ? [] : source.table.slice(mapping.header + 1).flatMap((r) => codeIn(r[i]) ?? []),
+  );
+  return codes.size === 1 ? [...codes][0] : source.currency;
 }
 
 export function sourceFromCSV(text: string, fileName: string): Source {
@@ -76,6 +93,8 @@ export interface ReviewRow {
   /** Signed minor units in the account's currency. */
   amount: number;
   balance?: number;
+  /** The currency the statement gives for this row, when it is not the account's. */
+  otherCurrency?: string;
   payee: string;
   categoryId?: string;
   kind: TxnKind;
@@ -91,6 +110,8 @@ export function buildReview(
   data: LedgerData,
   accountId: string,
   statement: ParsedStatement,
+  /** The account's currency, for one that is not created yet. */
+  code = data.accounts.find((a) => a.id === accountId)?.currency,
 ): ReviewRow[] {
   const keys = withOccurrence(
     statement.rows.map((r) => fingerprint(accountId, r.date, r.amount, r.description)),
@@ -101,7 +122,16 @@ export function buildReview(
     statement.rows.map((r, i) => ({ date: r.date, amount: r.amount, fingerprint: keys[i]! })),
   );
   const categories = new Set(data.categories.map((c) => c.id));
+  // Several currencies under one running balance that holds: the column names what was paid in,
+  // and the amounts are the account's all the same.
+  const { checked, mismatched } = statement.reconciliation;
+  const oneBalance =
+    checked > 0 &&
+    !mismatched.length &&
+    new Set(statement.rows.map((r) => codeIn(r.currency))).size > 1;
   return statement.rows.map((r, i) => {
+    const named = oneBalance ? undefined : codeIn(r.currency);
+    const otherCurrency = code && named !== code ? named : undefined;
     const dir = r.amount < 0 ? 'out' : 'in';
     const guess = categorize(r.description, dir, data.rules);
     // A guess only counts when the category exists here (older data may not have every default).
@@ -115,10 +145,11 @@ export function buildReview(
       raw: r.description,
       amount: r.amount,
       balance: r.balance,
+      otherCurrency,
       payee: guess.payee,
       categoryId: guess.categoryId,
       kind: matchedTransfer ? 'transfer' : r.amount < 0 ? 'expense' : 'income',
-      include: !dup.exact && !dup.match,
+      include: !dup.exact && !dup.match && !otherCurrency,
       duplicate: dup,
       fingerprint: keys[i]!,
       transferHint: guess.transfer,
@@ -131,6 +162,8 @@ export interface ImportSummary {
   out: number;
   in: number;
   duplicates: number;
+  /** Rows in another currency than the account's. */
+  foreign: number;
   uncategorised: number;
 }
 
@@ -141,6 +174,7 @@ export function summarize(rows: readonly ReviewRow[]): ImportSummary {
     out: kept.filter((r) => r.amount < 0).reduce((s, r) => s - r.amount, 0),
     in: kept.filter((r) => r.amount > 0).reduce((s, r) => s + r.amount, 0),
     duplicates: rows.filter((r) => r.duplicate.exact || r.duplicate.match).length,
+    foreign: rows.filter((r) => r.otherCurrency).length,
     uncategorised: kept.filter((r) => r.kind !== 'transfer' && !r.categoryId).length,
   };
 }

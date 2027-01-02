@@ -6,6 +6,7 @@ import { balance, rateFor } from '@/lib/ledger';
 import { ROLE_LABELS, mappingProblems, type Mapping, type Role } from '@/lib/import/detect';
 import {
   buildReview,
+  currencyOf,
   hasHistoryBefore,
   mappingFor,
   readStatement,
@@ -114,7 +115,7 @@ export default function ImportScreen() {
     const m = mappingFor(src);
     setMapping(m);
     // A statement that does not say its currency is taken to be in your main one.
-    const cur = src.currency ?? data.settings.base;
+    const cur = currencyOf(src, m) ?? data.settings.base;
     const match =
       data.accounts.find((a) => !a.archived && a.role === 'spending' && a.currency === cur) ??
       data.accounts.find((a) => !a.archived && a.currency === cur);
@@ -173,7 +174,7 @@ export default function ImportScreen() {
   const toReview = () => {
     if (!statement || !source) return;
     const target = accountId === NEW ? '__pending__' : accountId;
-    setRows(buildReview(getState(), target, statement));
+    setRows(buildReview(getState(), target, statement, acctCurrency));
     setMatchOpening(
       accountId === NEW ||
         (statement.from ? !hasHistoryBefore(getState(), accountId, statement.from) : false),
@@ -848,6 +849,12 @@ function Review({
           />
           <span>{said.text}</span>
         </div>
+        {sum.foreign > 0 && (
+          <p class="bg-warn-soft text-warn mt-3 rounded-md px-4 py-3 text-sm font-semibold">
+            {plural(sum.foreign, 'row')} not in {code}, by the currency column. Left unticked: the
+            amount would be taken as {code}.
+          </p>
+        )}
         {statement.skipped.length > 0 && (
           <details class="mt-3 text-sm" open={rec.unread.length > 0}>
             <summary class="text-muted cursor-pointer font-semibold">
@@ -960,6 +967,7 @@ function Review({
                     />
                   </div>
                   <div class="text-subtle mt-1 truncate text-xs" title={r.raw}>
+                    {r.otherCurrency ? `In ${r.otherCurrency} · ` : ''}
                     {r.duplicate.exact
                       ? 'Imported before'
                       : r.duplicate.match

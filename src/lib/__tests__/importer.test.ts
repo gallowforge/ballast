@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { findDuplicates, fingerprint, withOccurrence } from '../import/dedupe';
 import {
   buildReview,
+  currencyOf,
   detectCurrency,
   hasHistoryBefore,
   mappingFor,
@@ -61,11 +62,71 @@ describe('what a statement says about itself', () => {
     expect(detectCurrency('nothing here')).toBeUndefined();
     // Three letters that are not a currency Ballast knows are not taken for one.
     expect(detectCurrency('Currency: ALL accounts')).toBeUndefined();
+    // Nor do they hide the one that comes later.
+    expect(detectCurrency('Foreign currency fee 1.5%\nAccount currency: EUR')).toBe('EUR');
   });
   it('takes the currency from the file, or leaves it to the account', () => {
     expect(sourceFromCSV(csv, 'sample-statement.csv').currency).toBeUndefined();
     const named = sourceFromCSV(`Currency: EUR\n${csv}`, 'x.csv');
     expect(named.currency).toBe('EUR');
+  });
+});
+
+describe('a currency column', () => {
+  const read = (lines: string[], code = 'USD') => {
+    const source = sourceFromCSV(['Date,Description,Amount,Currency', ...lines].join('\n'), 'x');
+    const mapping = mappingFor(source);
+    return {
+      currency: currencyOf(source, mapping),
+      rows: buildReview(
+        data({ accounts: [savings, spending] }),
+        'cur',
+        readStatement(source, mapping, code),
+        code,
+      ),
+    };
+  };
+  const euros = ['2026-11-02,Bakery,-4.20,EUR', '2026-11-03,Market,-18.00,eur'];
+
+  it('says what the statement is in when every row agrees', () => {
+    expect(read(euros).currency).toBe('EUR');
+    expect(read([...euros, '2026-11-04,Cinema,-9.00,USD']).currency).toBeUndefined();
+    expect(read(['2026-11-02,Bakery,-4.20,', '2026-11-03,Market,-18.00,']).currency).toBe(
+      undefined,
+    );
+    // The column goes before the words above the table.
+    const source = sourceFromCSV(
+      `Account currency: USD\nDate,Description,Amount,Currency\n${euros.join('\n')}`,
+      'x',
+    );
+    expect(currencyOf(source, mappingFor(source))).toBe('EUR');
+    const plain = sourceFromCSV(`Currency: GBP\n${csv}`, 'x');
+    expect(currencyOf(plain, mappingFor(plain))).toBe('GBP');
+  });
+  it('leaves out the rows that are not in the account’s currency, and counts them', () => {
+    const { rows } = read([...euros, '2026-11-04,Cinema,-9.00,USD']);
+    expect(rows.map((r) => [r.otherCurrency, r.include])).toEqual([
+      ['EUR', false],
+      ['EUR', false],
+      [undefined, true],
+    ]);
+    expect(summarize(rows)).toMatchObject({ count: 1, out: 900, foreign: 2 });
+    expect(read(euros, 'EUR').rows.every((r) => r.include && !r.otherCurrency)).toBe(true);
+  });
+  it('is only what was paid in when one running balance holds across it', () => {
+    const source = sourceFromCSV(
+      [
+        'Date,Description,Amount,Balance,Currency',
+        '2026-11-02,Bakery,-4.20,95.80,EUR',
+        '2026-11-03,Market,-18.00,77.80,USD',
+        '2026-11-04,Cinema,-9.00,68.80,GBP',
+      ].join('\n'),
+      'x',
+    );
+    const statement = readStatement(source, mappingFor(source), 'USD');
+    expect(statement.reconciliation).toMatchObject({ mismatched: [] });
+    const rows = buildReview(data({ accounts: [savings, spending] }), 'cur', statement);
+    expect(rows.every((r) => r.include && !r.otherCurrency)).toBe(true);
   });
 });
 

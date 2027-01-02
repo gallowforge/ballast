@@ -29,6 +29,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Home said "Your savings keep up with you" with no savings account**, as soon as more came in than went out, which is what importing the sample statement looks like. It now asks for your savings instead.
 - **A recurring bill brought in by a statement counted as everyday spending**, and as still to come, until Ballast had posted it itself. The same account and amount within three days of the due date is now the bill.
 - **Money in a currency without a rate was added up at face value.** 50,000 yen with no rate for the yen counted as 50,000 of your main currency in every total. It now counts as nothing until a rate is added in Settings, which the entry and import screens say, and the first rate fills in what was recorded before it.
+- **A statement's currency column was read and then ignored.** Rows in euros and dollars came in as amounts of one account. A column that names one currency now sets the statement's. Rows in another currency than the account's are marked and left unticked, unless one running balance holds across them. An "Account currency" after another "currency" on the page is found too.
 
 ## 1.3.1 (2026-12-24)
 
