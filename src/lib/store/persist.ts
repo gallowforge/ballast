@@ -16,7 +16,10 @@ export interface Persistence {
 interface Stamped {
   at: number;
   data: unknown;
-  /** Written by a visit that could not read the database, so it may lack what is in there. */
+  /**
+   * In localStorage only. True for a copy by a visit that could not read the database, so it may
+   * lack what is in there.
+   */
   blind?: boolean;
 }
 
@@ -121,7 +124,7 @@ export function browserPersistence(): Persistence {
         /* fall through to localStorage */
       }
     }
-    localStorage.setItem(LS_KEY, JSON.stringify({ at, data, blind: blind || undefined }));
+    localStorage.setItem(LS_KEY, JSON.stringify({ at, data, blind }));
     dropUpTo(at, PENDING);
     if (hidden) throw new Error('the database holds data that could not be read at the start');
   };
@@ -139,6 +142,8 @@ export function browserPersistence(): Persistence {
       // The newest copy wins: a change may have gone to localStorage while the database failed, or
       // as the page closed.
       const kept = readLS(LS_KEY);
+      // Versions before this was noted wrote such a copy in either case, so it is not trusted.
+      if (kept) kept.blind ??= true;
       for (const copy of [kept, readLS(PENDING)])
         if (copy && (!best || (copy.at > best.at && !(main && copy.blind)))) best = copy;
       blind = hasIDB && !read && (!best || !!best.blind);
@@ -155,7 +160,7 @@ export function browserPersistence(): Persistence {
     save: (data, at) => write({ at, data }),
     saveSync(data, at) {
       try {
-        localStorage.setItem(PENDING, JSON.stringify({ at, data, blind: blind || undefined }));
+        localStorage.setItem(PENDING, JSON.stringify({ at, data, blind }));
       } catch {
         /* storage full or blocked: nothing more can be done while closing */
       }

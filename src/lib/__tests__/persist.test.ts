@@ -139,6 +139,16 @@ describe('the database and the copies beside it', () => {
     expect(await nameIn(browserPersistence())).toBe('Everything');
   });
 
+  it('does not trust a copy by an earlier version, which did not say how it was made', async () => {
+    await browserPersistence().save(named('Everything'), 1);
+    local.set('ledger:data:v1', JSON.stringify({ at: 2, data: named('Empty') }));
+    expect(await nameIn(browserPersistence())).toBe('Everything');
+    // A snapshot taken while the page closed always came from what had been read.
+    local.set('ledger:pending:v1', JSON.stringify({ at: 3, data: named('Closing') }));
+    expect(await nameIn(browserPersistence())).toBe('Closing');
+    expect(local.size).toBe(0);
+  });
+
   it('moves to the database when it turns out to be empty', async () => {
     idb.fail.open = true;
     const p = browserPersistence();
