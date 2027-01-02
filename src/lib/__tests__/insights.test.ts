@@ -13,7 +13,7 @@ import {
   topPayees,
 } from '../calc/stats';
 import { cycleOf } from '../dates';
-import { data, rec, spending as cur, txn } from './fixtures';
+import { data, rec, spending as cur, txn, wallet } from './fixtures';
 
 describe('stats', () => {
   const d = data({
@@ -240,6 +240,20 @@ describe('insights', () => {
     expect(fixed.body).toBe(
       'That is 200.00 USD a month; the ones paid from your spending account take 10% of your salary.',
     );
+  });
+  it('leaves a recurring cost out of the total while its currency has no rate', () => {
+    const d = data({
+      accounts: [cur, wallet],
+      recurring: [
+        rec({ amount: 10_000, startOn: '2026-01-01' }),
+        rec({ amount: 5_000, startOn: '2026-01-01', accountId: 'eur' }),
+      ],
+    });
+    const fixed = (on: typeof d) =>
+      insights(on, '2026-11-05').find((i) => i.id.startsWith('fixed:'))!.title;
+    expect(fixed(d)).toBe('Your 2 recurring costs add up to 1,200.00 USD a year');
+    const rated = { ...d, rates: { EUR: { rate: '1.1', on: '2026-11-01' } } };
+    expect(fixed(rated)).toBe('Your 2 recurring costs add up to 1,860.00 USD a year');
   });
   it('says how much of last month was kept', () => {
     const d = data({

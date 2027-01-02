@@ -227,7 +227,7 @@ export function insights(data: LedgerData, today: ISODate): Insight[] {
     // Recurring items can sit in accounts of other currencies: count them in the base currency.
     const inBase = (r: Recurring, v: Minor) => {
       const cur = data.accounts.find((x) => x.id === r.accountId)?.currency ?? base;
-      return toBase(data, v, cur) ?? v;
+      return toBase(data, v, cur) ?? 0;
     };
     const year = costs.reduce((s, r) => s + inBase(r, yearlyEquivalent(r)), 0);
     const month = costs.reduce((s, r) => s + inBase(r, monthlyEquivalent(r)), 0);

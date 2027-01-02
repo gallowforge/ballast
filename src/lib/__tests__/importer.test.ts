@@ -10,7 +10,7 @@ import {
   sourceFromCSV,
   summarize,
 } from '../import/importer';
-import { applyImport, undoImport } from '../store/ops';
+import { applyImport, setRate, undoImport } from '../store/ops';
 import { balance } from '../ledger';
 import { data, savings, spending, txn } from './fixtures';
 
@@ -287,21 +287,31 @@ describe('undo and transfers', () => {
       fingerprint: 'f',
       transferHint: true,
     };
-    const t = applyImport([row], {
+    const { op } = applyImport([row], {
       kind: 'csv',
       profile: 'generic',
       fileName: 'x',
       accountId: 'cur',
       from: '2026-11-02',
       to: '2026-11-02',
-    }).op(d).txns[0]!;
-    expect(t).toMatchObject({
+    });
+    const moved = {
       kind: 'transfer',
       accountId: 'eur',
       toAccountId: 'cur',
       amount: 10_000,
       toAmount: 11_000,
       base: 11_000,
-    });
+    };
+    expect(op(d).txns[0]).toMatchObject(moved);
+    // Without a rate only what arrived is known, and the first rate says what left.
+    const unrated = op({ ...d, rates: {} });
+    expect(unrated.txns[0]).toMatchObject({ amount: 0, toAmount: 11_000, base: 0 });
+    expect(setRate('EUR', '1.1', '2026-11-03')(unrated).txns[0]).toMatchObject(moved);
+    // An earlier version put the same figure on both sides.
+    const bare = { ...unrated.txns[0]!, amount: 11_000, base: 11_000 };
+    expect(setRate('EUR', '1.1', '2026-11-03')({ ...unrated, txns: [bare] }).txns[0]).toMatchObject(
+      moved,
+    );
   });
 });

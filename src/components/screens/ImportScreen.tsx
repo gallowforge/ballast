@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { formatLong, formatShort, plural } from '@/lib/dates';
 import { formatMinor, formatMoney } from '@/lib/money/money';
 import { CURRENCIES, currency } from '@/lib/money/currency';
-import { balance } from '@/lib/ledger';
+import { balance, rateFor } from '@/lib/ledger';
 import { ROLE_LABELS, mappingProblems, type Mapping, type Role } from '@/lib/import/detect';
 import {
   buildReview,
@@ -466,7 +466,15 @@ export default function ImportScreen() {
           </div>
 
           <div class="mt-5 grid gap-4 md:grid-cols-3">
-            <Field id="imp-account" label="Import into">
+            <Field
+              id="imp-account"
+              label="Import into"
+              hint={
+                rateFor(data, acctCurrency)
+                  ? undefined
+                  : `No rate for ${acctCurrency} yet: these will not count in your totals until you add one in Settings.`
+              }
+            >
               <select
                 id="imp-account"
                 class="select"

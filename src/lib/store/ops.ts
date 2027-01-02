@@ -37,26 +37,21 @@ function accountCurrency(data: LedgerData, id: string): string {
   return data.accounts.find((a) => a.id === id)?.currency ?? data.settings.base;
 }
 
-/** Fills in the base-currency value (and a transfer's received amount) from the latest rates. */
+/**
+ * Fills in the base-currency value (and a transfer's received amount) from the latest rates. What
+ * cannot be worked out without a rate is 0, which counts for nothing, until setRate fills it in.
+ */
 export function completeTxn(data: LedgerData, input: TxnInput): Txn {
   const cur = accountCurrency(data, input.accountId);
-  const base = input.base ?? toBase(data, input.amount, cur) ?? input.amount;
+  const base = input.base ?? toBase(data, input.amount, cur) ?? 0;
   const txn: Txn = {
     ...input,
     id: input.id ?? uid('t'),
     createdAt: input.createdAt ?? Date.now(),
     base,
   };
-  if (txn.kind === 'transfer' && txn.toAccountId && txn.toAmount === undefined) {
-    const to = accountCurrency(data, txn.toAccountId);
-    if (to === cur) txn.toAmount = txn.amount;
-    else {
-      // One exact step from one account's currency to the other's, rounded once.
-      const rFrom = rateFor(data, cur);
-      const rTo = rateFor(data, to);
-      txn.toAmount = (rFrom && rTo ? cross(txn.amount, cur, to, rFrom, rTo) : null) ?? txn.amount;
-    }
-  }
+  if (txn.kind === 'transfer' && txn.toAccountId && txn.toAmount === undefined)
+    txn.toAmount = between(data, txn.amount, txn.accountId, txn.toAccountId);
   if (txn.kind === 'transfer') delete txn.categoryId;
   return txn;
 }
@@ -208,8 +203,35 @@ export const setRate =
   (d) => {
     // Stored in one plain form ("0,92" as "0.92"), so a saved rate can be read only one way.
     const clean = normalizeRate(rate);
-    return clean ? { ...d, rates: { ...d.rates, [code]: { rate: clean, on } } } : d;
+    if (!clean) return d;
+    const next = { ...d, rates: { ...d.rates, [code]: { rate: clean, on } } };
+    return d.rates[code] ? next : { ...next, txns: valued(next, code) };
   };
+
+/**
+ * The transactions of a currency that has just been given its first rate, with what could not be
+ * worked out before: 0 now, and the bare figure of the other currency in earlier versions.
+ */
+function valued(d: LedgerData, code: string): Txn[] {
+  const lacks = (v: Minor | undefined, raw: Minor | undefined) => !v || v === raw;
+  return d.txns.map((t) => {
+    const from = accountCurrency(d, t.accountId);
+    const to = t.toAccountId ? accountCurrency(d, t.toAccountId) : from;
+    if (from !== code && to !== code) return t;
+    const next = { ...t };
+    if (t.toAccountId && from !== to) {
+      // Money in from a statement: what arrived is known, and what left is not.
+      const arrived = d.imports.some((b) => b.id === t.importId && b.accountId === t.toAccountId);
+      if (arrived && lacks(t.amount, t.toAmount))
+        next.amount = between(d, t.toAmount ?? 0, t.toAccountId, t.accountId);
+      else if (!arrived && lacks(t.toAmount, t.amount))
+        next.toAmount = between(d, t.amount, t.accountId, t.toAccountId);
+    }
+    if (next.amount !== t.amount || (from === code && lacks(t.base, t.amount)))
+      next.base = toBase(d, next.amount, from) ?? 0;
+    return next;
+  });
+}
 
 export const removeRate =
   (code: string): Op =>
@@ -363,7 +385,9 @@ export function catchUp(data: LedgerData, today: ISODate): { data: LedgerData; p
   let next = data;
   let posted = 0;
   const s = data.salary;
-  if (s?.active) {
+  // A salary into or out of a currency without a rate waits until there is one.
+  const rated = (id: string) => rateFor(data, accountCurrency(data, id)) !== null;
+  if (s?.active && rated(s.fromAccountId) && rated(s.toAccountId)) {
     const due = salaryDue(data, today);
     if (due.length) {
       const txns = due.map((date) =>
@@ -409,13 +433,17 @@ export function catchUp(data: LedgerData, today: ISODate): { data: LedgerData; p
   return { data: next, posted };
 }
 
-/** An amount in one account's currency expressed in another's, at the two accounts' rates. */
+/**
+ * An amount in one account's currency expressed in another's, at the two accounts' rates: one
+ * exact step, rounded once. 0 when a rate is missing.
+ */
 function between(data: LedgerData, minor: Minor, fromAccount: string, toAccount: string): Minor {
   const from = accountCurrency(data, fromAccount);
   const to = accountCurrency(data, toAccount);
+  if (from === to) return minor;
   const rFrom = rateFor(data, from);
   const rTo = rateFor(data, to);
-  return (rFrom && rTo ? cross(minor, from, to, rFrom, rTo) : null) ?? minor;
+  return (rFrom && rTo ? cross(minor, from, to, rFrom, rTo) : null) ?? 0;
 }
 
 /** An amount in the main currency expressed in an account's own: divided by its rate, exactly. */

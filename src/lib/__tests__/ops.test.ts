@@ -177,6 +177,76 @@ describe('transactions', () => {
   });
 });
 
+describe('a currency without a rate yet', () => {
+  const unrated = () => data({ accounts: [savings, spending, wallet] });
+  const spend = { date: '2026-11-02', accountId: 'eur', payee: 'A', source: 'manual' as const };
+  const all = (d: ReturnType<typeof data>) => d.txns.map((t) => [t.amount, t.toAmount, t.base]);
+
+  it('counts for nothing in the main currency, and is filled in by the first rate', () => {
+    let d = addTxns([
+      { ...spend, kind: 'expense', amount: 10_000 },
+      { ...spend, kind: 'transfer', toAccountId: 'sav', amount: 2_000 },
+      { ...spend, kind: 'transfer', accountId: 'sav', toAccountId: 'eur', amount: 1_100 },
+      { ...spend, kind: 'expense', accountId: 'cur', amount: 500 },
+    ])(unrated());
+    expect(all(d)).toEqual([
+      [10_000, undefined, 0],
+      [2_000, 0, 0],
+      [1_100, 0, 1_100],
+      [500, undefined, 500],
+    ]);
+    d = setRate('GBP', '1.3', '2026-11-03')(d);
+    expect(d.txns[0]!.base).toBe(0);
+    d = setRate('EUR', '1.1', '2026-11-03')(d);
+    const filled = [
+      [10_000, undefined, 11_000],
+      [2_000, 2_200, 2_200],
+      [1_100, 1_000, 1_100],
+      [500, undefined, 500],
+    ];
+    expect(all(d)).toEqual(filled);
+    // A later rate changes nothing that has a value.
+    expect(all(setRate('EUR', '1.5', '2026-12-03')(d))).toEqual(filled);
+  });
+  it('repairs the bare figures an earlier version stored', () => {
+    const d = {
+      ...unrated(),
+      txns: [
+        txn({ date: '2026-11-02', accountId: 'eur', amount: 10_000, base: 10_000 }),
+        txn({
+          date: '2026-11-02',
+          kind: 'transfer',
+          accountId: 'cur',
+          toAccountId: 'eur',
+          amount: 1_100,
+          toAmount: 1_100,
+        }),
+      ],
+    };
+    expect(all(setRate('EUR', '1.1', '2026-11-03')(d))).toEqual([
+      [10_000, undefined, 11_000],
+      [1_100, 1_000, 1_100],
+    ]);
+  });
+  it('waits with a salary until both sides can be worked out', () => {
+    const d = {
+      ...unrated(),
+      salary: {
+        active: true,
+        amount: 11_000,
+        fromAccountId: 'sav',
+        toAccountId: 'eur',
+        autoPost: true,
+        startedOn: '2026-11-01',
+      },
+    };
+    const waiting = catchUp(d, '2026-11-08');
+    expect(waiting).toMatchObject({ posted: 0, data: { salary: d.salary } });
+    const paid = catchUp(setRate('EUR', '1.1', '2026-11-08')(waiting.data), '2026-11-08');
+    expect(paid.data.txns[0]).toMatchObject({ amount: 11_000, toAmount: 10_000 });
+  });
+});
+
 describe('balances', () => {
   it('adds opening, income, spending and transfers per account', () => {
     const d = {

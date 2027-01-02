@@ -172,8 +172,8 @@ describe('this month, at the edges', () => {
         recurring: [rec({ amount: 10_000, startOn: '2026-01-20', accountId: 'eur' })],
       };
       expect(cycleSummary(d, '2026-11-10').billsAhead).toBe(11_000);
-      // Without a rate the bill still counts, at its face value.
-      expect(cycleSummary({ ...d, rates: {} }, '2026-11-10').billsAhead).toBe(10_000);
+      // Without a rate it cannot be counted, and 100.00 EUR is not 100.00 USD.
+      expect(cycleSummary({ ...d, rates: {} }, '2026-11-10').billsAhead).toBe(0);
     });
     it('come off the even pace and off the projection', () => {
       const d = { ...base, recurring: [rec({ amount: 10_500, startOn: '2026-01-20' })] };

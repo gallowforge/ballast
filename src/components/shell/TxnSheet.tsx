@@ -96,6 +96,7 @@ export function TxnSheet({ data, today }: Props) {
   const set = (patch: Partial<Form>) => setForm((f) => ({ ...f, ...patch }));
   const accounts = data.accounts.filter((a) => !a.archived || a.id === form.accountId);
   const account = data.accounts.find((a) => a.id === form.accountId);
+  const toAccount = data.accounts.find((a) => a.id === form.toAccountId);
   const code = account?.currency ?? data.settings.base;
   const amount = fromInput(form.amount, code);
   const cats = data.categories.filter(
@@ -158,6 +159,11 @@ export function TxnSheet({ data, today }: Props) {
     }
     set(patch);
   };
+
+  // The accounts in use whose currency has no rate: nothing in them counts in the totals yet.
+  const unrated = [account, form.kind === 'transfer' ? toAccount : undefined]
+    .map((a) => a?.currency)
+    .filter((c): c is string => !!c && !rateFor(data, c));
 
   const problems: string[] = [];
   if (!amount) problems.push('Enter an amount.');
@@ -488,6 +494,13 @@ export function TxnSheet({ data, today }: Props) {
               onInput={(e) => set({ date: (e.target as HTMLInputElement).value })}
             />
           </Field>
+        )}
+
+        {unrated.length > 0 && (
+          <p class="hint">
+            No rate for {unrated[0]} yet: this will not count in your totals until you add one in
+            Settings.
+          </p>
         )}
 
         <Field id="txn-note" label="Note (optional)">

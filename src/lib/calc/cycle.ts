@@ -160,7 +160,8 @@ export function cycleSummary(data: LedgerData, today: ISODate): CycleSummary {
   for (const r of data.recurring) {
     if (r.kind !== 'expense' || !(all || accounts.has(r.accountId))) continue;
     const acct = data.accounts.find((a) => a.id === r.accountId);
-    const each = acct ? (toBase(data, r.amount, acct.currency) ?? r.amount) : r.amount;
+    // Without a rate for its currency a bill counts for nothing, like the account it is in.
+    const each = acct ? (toBase(data, r.amount, acct.currency) ?? 0) : r.amount;
     for (const d of occurrences(r, today, cycle.end))
       if (!posted.has(`${r.id}|${d}`) && !paid.has(`${r.id}|${d}`)) billsAhead += each;
   }
