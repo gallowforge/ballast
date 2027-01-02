@@ -27,7 +27,7 @@ A run narrowed like this is for looking at those files and is not held to the th
 
 ## Scope
 
-The code that works a figure out or reads one from a statement, 18 files in all at 1.3.1 (`import/verdict.ts`, which puts the result of the check into words, has come since and is not counted below):
+The money arithmetic, the calculations and the statement reader in these three folders, 18 files in all at 1.3.1 (`import/verdict.ts`, which puts the result of the check into words, has come since and is not counted below):
 
 | Folder           | Files                                                                                                                                                                                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -41,7 +41,7 @@ Left out of those three folders, and why:
 - **`import/categorize.ts` and `import/clean.ts`** guess a category from a table of merchant names and tidy a payee's name. A wrong guess is shown in the review before anything is saved, is corrected with one tap, and never changes an amount or a date.
 - **`import/pdf-text.ts` and `import/pdf-browser.ts`** hand a file to pdf.js and collect the text it returns. They hold no calculation.
 
-The first three were part of the first run and were taken out afterwards; the figures below say so. Nothing else is mutated: not the store, the screens, the service worker or the browser tests.
+The first three were part of the first run and were taken out afterwards; the figures below say so. Nothing else is mutated, though some of it works figures out too: not `ledger.ts` (balances and net worth), `dates.ts` (money months), `store/ops.ts` (changes and conversions), `backup.ts` or `quick-add.ts`, and not the screens, the service worker or the browser tests. Those five files have unit tests only.
 
 ## Result
 

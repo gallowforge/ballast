@@ -2,6 +2,35 @@
 
 Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
 
+## Unreleased
+
+### Added
+
+- **Undo that stays.** The quick launcher (`Ctrl K`, `⌘K` or Search) has an "Undo" entry that names the newest change, for the last twenty changes of a visit, after the message with its button has gone.
+
+### Changed
+
+- Saving a salary, and importing a statement into a new account, each count as one change, so one step takes all of it back.
+- A single amount can be at most a hundred billion units of a currency with cents (ten billion with three decimals, ten trillion with none). A larger one is not taken in a field, is listed as unread in a statement, and is skipped and counted in a backup. That leaves room for the sums, which stay exact.
+- A backup whose format is not a number is refused, and a transfer that brings in less than nothing, a negative salary and a second transaction with the same id are skipped and counted.
+- After an export the message says that the backup was sent to your downloads, which is all a page can know.
+- The change from the period before, on Insights, is worked out with the other calculations and rounded like them, half away from zero.
+- README and the privacy page say that browser storage is shared by every page on the same domain.
+- The site is published only after the format, type, unit and size checks have passed, and the workflows that publish name the actions they use by commit.
+- `npm run serve` answers this machine only, and a malformed address no longer stops it. The picture script leaves no server running when the browser does not start, and Lighthouse keeps Chrome's sandbox on outside CI.
+- The browser tests run on one fixed day and time zone, and the coverage figure now counts the code that saves.
+
+### Fixed
+
+- **Undo took back the newest change, not the one its message named.** Delete two transactions, press Undo on the first message, and the second came back. The button now takes back its own change only, and says so when something newer has come after it. A change made since without a message of its own, such as your name or a salary that fell due, is no longer thrown away with it.
+- **Data that could not be read looked like a first visit.** When the browser's database did not answer, Ballast opened empty, and what was entered then was ignored on the next visit. It now says that your data could not be read and asks you to reload, and nothing can be changed until it has been.
+- **"Everything was deleted" was said even when the browser had refused.** Settings now says that the data could not be deleted and is still on this device.
+- **Another tab could replace a change that had not been saved.** A tab whose last save failed now keeps what it holds, which is what its message asks you to export.
+- **Accounts, a salary or a budget without a transaction yet were not counted as your data** when you deleted everything or restored a backup. Both now say what would be lost, and a restore offers to add the backup to what is here.
+- **Undoing an import had no way back.** Its message now has an Undo of its own, like every other removal.
+- **A statement password stayed in its box after "Choose another file".** The password and the locked file are now let go at once.
+- An address in Settings that ended in something other than a section's name could raise an error in the background.
+
 ## 1.4.0 (2027-01-02)
 
 ### Changed

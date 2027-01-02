@@ -94,7 +94,7 @@ On every push and pull request, [`ci.yml`](.github/workflows/ci.yml) runs three 
 2. **End-to-end:** `npx playwright install --with-deps chromium`, then `npm run test:e2e` against that build, on a desktop and a phone screen.
 3. **Lighthouse:** `node scripts/lighthouse.mjs` against that build, asserting 95 on desktop and 90 on a simulated phone.
 
-`npm run verify` is the same, in the same order, on your own machine. On demand, [`mutation.yml`](.github/workflows/mutation.yml) runs `npm run mutation` and fails if the score falls under the threshold in `stryker.config.json`. A version tag builds the release.
+`npm run verify` is the same, in the same order, on your own machine. On demand, [`mutation.yml`](.github/workflows/mutation.yml) runs `npm run mutation` and fails if the score falls under the threshold in `stryker.config.json`. A push to `main` publishes the site once the checks of the first job have passed in [`deploy-pages.yml`](.github/workflows/deploy-pages.yml) too, and a version tag builds the release.
 
 ## Before you keep a change
 

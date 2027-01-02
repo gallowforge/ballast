@@ -16,7 +16,8 @@ import { SITE } from '@/lib/site';
     closes before it has, a copy waits in the browser's local storage for this site until it can be
     moved over. Nothing is kept anywhere else. The light or dark choice is in local storage too.
     Ballast asks the browser to keep this data even when space runs low; you can see the answer in
-    Settings.
+    Settings. Browser storage belongs to a whole domain, so every page served from the same one
+    shares it; a copy of Ballast on a host name of its own has storage of its own.
   </p>
 
   <h2>What is sent</h2>
