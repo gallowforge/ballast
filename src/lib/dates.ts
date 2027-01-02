@@ -146,10 +146,6 @@ export function cycleAt(date: ISODate, startDay: number, offset: number): Cycle 
   return cycleOf(addMonths(c.start, offset), startDay);
 }
 
-export function inRange(date: ISODate, start: ISODate, end: ISODate): boolean {
-  return date >= start && date <= end;
-}
-
 export function eachDay(start: ISODate, end: ISODate): ISODate[] {
   const out: ISODate[] = [];
   for (let d = start; d <= end; d = addDays(d, 1)) out.push(d);

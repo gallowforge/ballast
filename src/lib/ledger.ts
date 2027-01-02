@@ -97,19 +97,3 @@ export function sortedTxns(txns: readonly Txn[]): Txn[] {
     a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1,
   );
 }
-
-export function txnsBetween(data: LedgerData, start: ISODate, end: ISODate): Txn[] {
-  return data.txns.filter((t) => t.date >= start && t.date <= end);
-}
-
-/** The first and last dates that hold any transaction. */
-export function dataRange(data: LedgerData): { first: ISODate; last: ISODate } | null {
-  if (!data.txns.length) return null;
-  let first = data.txns[0]!.date;
-  let last = first;
-  for (const t of data.txns) {
-    if (t.date < first) first = t.date;
-    if (t.date > last) last = t.date;
-  }
-  return { first, last };
-}
