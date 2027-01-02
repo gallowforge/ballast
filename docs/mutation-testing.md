@@ -45,19 +45,19 @@ The first three were part of the first run and were taken out afterwards; the fi
 
 ## Result
 
-The score is the share of mutants that were caught: killed and timed out, over killed, timed out, survived and not covered.
+The figures are those of version 1.3.1; the code changed since then has not been counted again. The score is the share of mutants that were caught: killed and timed out, over killed, timed out, survived and not covered.
 
 |                              | Mutants | Killed | Timed out | Survived | Not covered | Errors |  Score |
 | ---------------------------- | ------: | -----: | --------: | -------: | ----------: | -----: | -----: |
 | First run, 21 files          |   5,347 |  3,493 |        17 |    1,681 |         136 |     20 | 65.89% |
 | First run, the 18 files kept |   4,144 |  2,905 |        17 |    1,082 |         120 |     20 | 70.85% |
-| Now, the 18 files            |   4,188 |  3,939 |        16 |      206 |           8 |     19 | 94.87% |
+| At 1.3.1, the 18 files       |   4,188 |  3,939 |        16 |      206 |           8 |     19 | 94.87% |
 
 - **Timed out** is a mutant that turns a loop endless. The run stops it, and it counts as caught.
 - **Not covered** is a mutant in code no test reaches. It counts as survived.
 - **Errors** are mutants that make a file throw as it is loaded, such as an emptied word list, so that no test can start. Stryker reports them apart and counts them on neither side.
 
-Between the first run and now, 397 unit tests were added, in the files named `*.edges.test.ts`, and no existing test was changed or removed. Two survivors were real faults and were fixed: a runway without a salary that spent the savings to exactly nothing was reported as lasting, and a money-in heading followed by a currency (`Money in USD`) was not recognised. Reading the survivors of the PDF reader turned up two more: a statement with its amounts left of the date gave no rows, and a stray figure could take the place of an amount. All four are in the [changelog](../CHANGELOG.md). After the last two fixes `pdf-layout.ts` was run again on its own; the other 17 files did not change.
+Between the two, 397 unit tests were added, in the files named `*.edges.test.ts`, and no existing assertion was changed or removed. Two survivors were real faults and were fixed: a runway without a salary that spent the savings to exactly nothing was reported as lasting, and a money-in heading followed by a currency (`Money in USD`) was not recognised. Reading the survivors of the PDF reader turned up two more: a statement with its amounts left of the date gave no rows, and a stray figure could take the place of an amount. All four are in the [changelog](../CHANGELOG.md). After the last two fixes `pdf-layout.ts` was run again on its own; the other 17 files did not change.
 
 By file:
 

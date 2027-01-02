@@ -57,7 +57,7 @@ src/lib/calc/       money month, safe to spend, budgets, recurring, runway, insi
 src/lib/import/     CSV, encodings, heading words, dates and amounts, column detection,
                     PDF layout, reconciliation, payee cleanup, categories, duplicates
 src/lib/store/      pure operations, IndexedDB persistence, undo
-src/lib/__tests__/  the unit tests, one file for each module, and fixtures.ts
+src/lib/__tests__/  the unit tests, named after the module or the subject, and fixtures.ts
 src/components/     Preact screens, charts, the add sheet, the launcher
 src/pages/          every route
 src/sw/             the service worker template
@@ -82,7 +82,7 @@ Every calculation under `src/lib/money`, `src/lib/calc` and `src/lib/import` is 
 | Mutation testing  | `npm run mutation`                           | Network on the first run only |
 | All of CI at once | `npm run verify`                             | Chromium, network             |
 
-- **Unit tests** are in `src/lib/__tests__`. A file named after a module holds its behaviour; a file ending in `.edges.test.ts` holds the boundaries that mutation testing asked about. Coverage must stay above 90% of lines, statements and functions and 80% of branches, or `npm test -- --coverage` fails.
+- **Unit tests** are in `src/lib/__tests__`. A file named after a module or a subject holds its behaviour; a file ending in `.edges.test.ts` holds the boundaries that mutation testing asked about. Coverage must stay above 90% of lines, statements and functions and 80% of branches, or `npm test -- --coverage` fails.
 - **Browser tests** run every scenario twice, on a desktop and on a phone screen, against the build served from `dist/`. They start their own server on port 4391, which has to be free. The accessibility audits are among them and fail on any WCAG 2.1 A or AA finding.
 - **Mutation testing** changes the code under `src/lib/money`, `src/lib/calc` and `src/lib/import` one small piece at a time and runs the unit tests against each change. It takes far longer than everything else together, so it is not part of `npm run verify`. To try one file: `npm run mutation -- --mutate src/lib/money/fx.ts`. The scope, the score and every survivor that remains are in [docs/mutation-testing.md](docs/mutation-testing.md).
 

@@ -7,7 +7,7 @@
 //   npm run mutation -- --concurrency 2                    any Stryker option goes after the dashes
 //   npm run mutation -- --mutate src/lib/money/fx.ts       one file, not held to the threshold
 //
-// Stryker is not a dev dependency: it is used once a week, not on every push. It is installed
+// Stryker is not a dev dependency: it is used on demand, not on every push. It is installed
 // here at a pinned version next to the project's own Vitest, without touching package.json or
 // the lockfile. "npm ci" removes it again.
 import { spawnSync } from 'node:child_process';
