@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import type { ToastInput } from '@/lib/bus';
 import { Icon } from '../ui/Icon';
 
@@ -10,7 +10,8 @@ let next = 1;
 
 export function Toaster() {
   const [items, setItems] = useState<Item[]>([]);
-  useEffect(() => {
+  // In the layout phase, so it listens before the Shell around it can have anything to say.
+  useLayoutEffect(() => {
     const on = (e: Event) => {
       const t = (e as CustomEvent<ToastInput>).detail;
       const id = next++;
