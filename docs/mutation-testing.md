@@ -27,7 +27,7 @@ A run narrowed like this is for looking at those files and is not held to the th
 
 ## Scope
 
-The code that works a figure out or reads one from a statement, 18 files in all:
+The code that works a figure out or reads one from a statement, 18 files in all at 1.3.1 (`import/verdict.ts`, which puts the result of the check into words, has come since and is not counted below):
 
 | Folder           | Files                                                                                                                                                                                                                                                                                            |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
