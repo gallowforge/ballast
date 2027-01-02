@@ -113,6 +113,38 @@ describe('repeating payments', () => {
     );
     expect(detectRecurring(data({ accounts: [cur], txns: visits }), '2026-11-08')).toEqual([]);
   });
+  it('wants every gap within 15% of the usual one', () => {
+    const on = (...dates: string[]) =>
+      detectRecurring(
+        data({
+          accounts: [cur],
+          txns: dates.map((date) => txn({ date, amount: 1_500, payee: 'Cleaner' })),
+        }),
+        '2026-10-30',
+      );
+    // Three, seven, eleven and seven days apart: often, but not weekly.
+    expect(on('2026-10-01', '2026-10-04', '2026-10-11', '2026-10-22', '2026-10-29')).toEqual([]);
+    // A bank holiday moves a weekly payment by a day.
+    expect(on('2026-10-01', '2026-10-08', '2026-10-16', '2026-10-22', '2026-10-29')).toHaveLength(
+      1,
+    );
+    // A monthly one may move over a weekend.
+    expect(on('2026-07-28', '2026-08-28', '2026-09-28', '2026-10-26')).toMatchObject([
+      { unit: 'month' },
+    ]);
+  });
+  it('takes a new price for a change of the same payment only up to half as much again', () => {
+    const last = (amount: number) =>
+      detectRecurring(
+        data({ accounts: [cur], txns: monthly('Host', [1_000, 1_000, 1_000, amount]) }),
+        '2026-10-08',
+      );
+    expect(last(1_500)).toMatchObject([{ amount: 1_500, previous: 1_000 }]);
+    expect(last(500)).toMatchObject([{ amount: 500, previous: 1_000 }]);
+    expect(last(1_501)).toEqual([]);
+    expect(last(50_000)).toEqual([]);
+    expect(last(499)).toEqual([]);
+  });
   it('ignores payments that stopped', () => {
     expect(
       detectRecurring(

@@ -19,6 +19,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Merchants were found inside other words.** A transfer to Fernando was Eating out, anything in the United Arab Emirates was Travel, every shop paid through Google Pay a subscription. The names now stand on their own.
 - **Card numbers printed in groups** (`4111 XXXX XXXX 1234`) and terminal codes (`TERMINAL 00123`) stayed in the payee.
 - **Payees in scripts other than Latin.** Two different ones with the same date and amount were taken for the same statement line, and the second was left out as "imported before". Their repeating payments, and those of a name like "O2", were never noticed. Statements imported with an earlier version are still recognised.
+- **Repeating payments were found too easily.** Visits three to eleven days apart passed for a weekly payment, and one charge fifty times the usual for its new price. Every gap now has to be within 15%, and a new price within half of the old one.
 
 ## 1.3.1 (2026-12-24)
 

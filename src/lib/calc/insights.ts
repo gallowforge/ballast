@@ -64,7 +64,8 @@ function tracked(recurring: Recurring[], payee: string, amount: Minor): boolean 
 
 /**
  * Finds payments that repeat: the same payee at a steady amount (within 10%) and a steady interval
- * (weekly, monthly or yearly), still active, and not yet tracked as a recurring cost.
+ * (weekly, monthly or yearly, within 15%), still active, and not yet tracked as a recurring cost.
+ * The newest charge may differ by up to half, which is how a new price is noticed.
  */
 export function detectRecurring(data: LedgerData, today: ISODate): RecurringSuggestion[] {
   const groups = new Map<string, Txn[]>();
@@ -88,13 +89,12 @@ export function detectRecurring(data: LedgerData, today: ISODate): RecurringSugg
     else if (gap >= 350 && gap <= 380) unit = 'year';
     if (!unit) continue;
     // Every gap must be near the median, so a payee you visit often is not mistaken for a bill.
-    if (gaps.some((g) => Math.abs(g - gap) > Math.max(4, gap * 0.15))) continue;
+    if (gaps.some((g) => Math.abs(g - gap) > gap * 0.15)) continue;
     const amounts = list.map((t) => t.amount);
     const mid = median(amounts.slice(-4));
-    const recent = list.slice(-3);
-    if (recent.some((t) => Math.abs(t.amount - mid) > mid * 0.1 && t !== list[list.length - 1]))
-      continue;
     const last = list[list.length - 1]!;
+    if (list.slice(-3).some((t) => Math.abs(t.amount - mid) > mid * (t === last ? 0.5 : 0.1)))
+      continue;
     if (diffDays(last.date, today) > gap * 1.6) continue;
     if (tracked(data.recurring, last.payee, last.amount)) continue;
     const prev = list[list.length - 2]!;
