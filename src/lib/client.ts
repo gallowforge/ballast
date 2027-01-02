@@ -4,16 +4,7 @@ import { toast, type ToastInput } from './bus';
 import { today } from './dates';
 import { untouched } from './defaults';
 import { browserPersistence } from './store/persist';
-import {
-  apply,
-  canUndo,
-  flushSync,
-  getState,
-  isReady,
-  lastChange,
-  start,
-  undo,
-} from './store/store';
+import { apply, flushSync, getState, isReady, lastChange, start, undo } from './store/store';
 import { replaceAll } from './store/ops';
 
 let booted: Promise<void> | null = null;
@@ -91,7 +82,7 @@ export function undoAction(): ToastInput['action'] {
     if (!undo(id))
       toast({
         tone: 'warn',
-        message: `Not undone: something newer has changed since.${canUndo() ? ' The quick launcher undoes the newest change first.' : ''}`,
+        message: 'Not undone: it is already taken back, or something newer has changed since.',
       });
   };
   return { label: 'Undo', run };

@@ -1,8 +1,8 @@
 import type { LedgerData } from '../model';
 
 /**
- * Where the data lives: IndexedDB in browsers (localStorage where IndexedDB is blocked), memory in
- * tests. Every write carries a stamp (`at`, increasing) taken when the change was made, so the
+ * Where the data lives: IndexedDB in browsers (localStorage where there is none, or for a change it
+ * does not take), memory in tests. Every write carries a stamp (`at`, increasing) taken when the change was made, so the
  * newest copy always wins, however the writes interleave and wherever they landed.
  */
 export interface Persistence {
