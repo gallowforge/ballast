@@ -96,6 +96,14 @@ describe('a currency column', () => {
     expect(read(['2026-11-02,Bakery,-4.20,', '2026-11-03,Market,-18.00,']).currency).toBe(
       undefined,
     );
+    // Filled only where a purchase abroad was paid in another currency, it says nothing of the rest.
+    const abroad = read([
+      '2026-11-02,Bakery,-4.20,',
+      '2026-11-03,Hotel,-18.00,EUR',
+      '2026-11-04,Cinema,-9.00,',
+    ]);
+    expect(abroad.currency).toBeUndefined();
+    expect(abroad.rows.map((r) => r.include)).toEqual([true, false, true]);
     // The column goes before the words above the table.
     const source = sourceFromCSV(
       `Account currency: USD\nDate,Description,Amount,Currency\n${euros.join('\n')}`,

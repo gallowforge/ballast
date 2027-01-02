@@ -36,13 +36,16 @@ function codeIn(cell: string | undefined): string | undefined {
   return code && isCurrency(code) ? code : undefined;
 }
 
-/** The statement's currency: the one its currency column repeats, or else the one the text names. */
+/**
+ * The statement's currency: the one most lines of its currency column repeat, or else the one the
+ * text names. A column that is filled only now and then says what a purchase abroad was paid in.
+ */
 export function currencyOf(source: Source, mapping: Mapping): string | undefined {
   const i = mapping.columns.indexOf('currency');
-  const codes = new Set(
-    i < 0 ? [] : source.table.slice(mapping.header + 1).flatMap((r) => codeIn(r[i]) ?? []),
-  );
-  return codes.size === 1 ? [...codes][0] : source.currency;
+  if (i < 0) return source.currency;
+  const lines = source.table.slice(mapping.header + 1).filter((r) => r.some((v) => v.trim()));
+  const named = lines.flatMap((r) => codeIn(r[i]) ?? []);
+  return new Set(named).size === 1 && named.length * 2 > lines.length ? named[0] : source.currency;
 }
 
 export function sourceFromCSV(text: string, fileName: string): Source {
