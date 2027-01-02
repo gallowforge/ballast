@@ -2,7 +2,7 @@
 
 Every release of Ballast, newest first. Versions follow [semantic versioning](https://semver.org): a fix is a patch, something you can see or use is a minor.
 
-## Unreleased
+## 1.5.0 (2027-01-02)
 
 ### Added
 
