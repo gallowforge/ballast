@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { balance, balances, netWorth } from '../ledger';
+import { balance, balances, netWorth, sortedTxns } from '../ledger';
 import {
   addAccount,
   addCategory,
@@ -266,6 +266,20 @@ describe('balances', () => {
     expect(Object.fromEntries(balances(d))).toEqual({ sav: 2_800_000, cur: 195_000, eur: 10_000 });
     expect(balance(d, 'cur', '2026-11-01')).toBe(200_000);
     expect(netWorth(d)).toEqual({ total: 2_800_000 + 195_000 + 11_000, missing: [] });
+  });
+});
+
+describe('the order of a list', () => {
+  it('is newest day first, and newest entry first within a day, whatever order they are in', () => {
+    const list = [
+      txn({ id: 'a', date: '2026-11-02', amount: 1, createdAt: 1 }),
+      txn({ id: 'b', date: '2026-11-03', amount: 1, createdAt: 2 }),
+      txn({ id: 'c', date: '2026-11-02', amount: 1, createdAt: 3 }),
+      txn({ id: 'd', date: '2026-10-31', amount: 1, createdAt: 9 }),
+    ];
+    for (const given of [list, [...list].reverse()])
+      expect(sortedTxns(given).map((t) => t.id)).toEqual(['b', 'c', 'a', 'd']);
+    expect(list.map((t) => t.id)).toEqual(['a', 'b', 'c', 'd']);
   });
 });
 
@@ -544,5 +558,27 @@ describe('catching up', () => {
     };
     const t = catchUp(d, '2026-11-08').data.txns[0]!;
     expect(t).toMatchObject({ kind: 'transfer', amount: 11_000, toAmount: 10_000 });
+  });
+  it.each([
+    ['1.1', 11_000, 10_000],
+    ['1.07', 100_000, 93_458],
+  ])('pays a salary from euro savings at %s: %i dollars take %i euros', (rate, amount, taken) => {
+    const d = data({
+      accounts: [{ ...savings, currency: 'EUR', opening: 5_000_000 }, spending],
+      rates: { EUR: { rate, on: '2026-11-01' } },
+      salary: {
+        active: true,
+        amount,
+        fromAccountId: 'sav',
+        toAccountId: 'cur',
+        autoPost: true,
+        startedOn: '2026-11-01',
+      },
+    });
+    const after = catchUp(d, '2026-11-08').data;
+    expect(after.txns).toHaveLength(1);
+    expect(after.txns[0]).toMatchObject({ amount: taken, toAmount: amount, base: amount });
+    expect(balance(after, 'sav')).toBe(5_000_000 - taken);
+    expect(balance(after, 'cur')).toBe(amount);
   });
 });

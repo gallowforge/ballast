@@ -13,6 +13,7 @@ import { parseCSV } from '../import/csv';
 import { addTxn, deleteTxns, setSettings } from '../store/ops';
 import { memoryPersistence } from '../store/persist';
 import * as store from '../store/store';
+import type { Recurring } from '../model';
 import { MAX_AMOUNT } from '../money/money';
 import { data, rec, savings, spending, txn, wallet } from './fixtures';
 
@@ -513,6 +514,52 @@ describe('backups', () => {
     expect(mergeData(emptyData(), d)!.target).toEqual(d.target);
   });
 
+  it('merging keeps what is here wherever both sides hold the same thing', () => {
+    const side = (who: string, amount: number, rate: string, target: string) =>
+      data({
+        accounts: [savings, { ...spending, name: who }],
+        categories: emptyData().categories.map((c) =>
+          c.id === 'delivery' ? { ...c, name: who } : c,
+        ),
+        recurring: [{ ...bill, name: who } as Recurring],
+        budgets: [{ ...limit, amount }],
+        rules: [{ ...rule, payee: who }],
+        imports: [{ ...batch, kind: 'csv', fileName: who }],
+        rates: { EUR: { rate, on: '2026-11-01' } },
+        salary: { ...pay, amount },
+        target: { date: target, floor: 0, label: who },
+        settings: { ...emptyData().settings, name: who, cycleDay: amount },
+      });
+    const here = side('here', 5, '1.1', '2028-01-01');
+    const there = side('there', 9, '1.2', '2029-01-01');
+    expect(mergeData(here, there)).toEqual(here);
+
+    // What only the backup has is added after it.
+    const added = {
+      recurring: { ...bill, id: 'bill2' } as Recurring,
+      budget: { ...limit, categoryId: 'health' },
+      rule: { ...rule, id: 'rule2', match: 'OTHER' },
+      batch: { ...batch, id: 'imp2', kind: 'csv' as const },
+    };
+    there.accounts.push(wallet);
+    there.recurring.push(added.recurring);
+    there.budgets.push(added.budget);
+    there.rules.push(added.rule);
+    there.imports.push(added.batch);
+    there.rates.GBP = { rate: '1.3', on: '2026-11-01' };
+    expect(mergeData(here, there)).toEqual({
+      ...here,
+      accounts: [...here.accounts, wallet],
+      recurring: [...here.recurring, added.recurring],
+      budgets: [...here.budgets, added.budget],
+      rules: [...here.rules, added.rule],
+      imports: [...here.imports, added.batch],
+      rates: { ...here.rates, GBP: there.rates.GBP },
+    });
+    const bare = { ...here, salary: null, target: null };
+    expect(mergeData(bare, there)).toMatchObject({ salary: there.salary, target: there.target });
+  });
+
   it('skips imported lines already present under another id', () => {
     const d = {
       ...full(),
@@ -540,6 +587,29 @@ describe('backups', () => {
     const rows = parseCSV(transactionsCSV(d));
     expect(rows[1]).toMatchObject({ 2: "'+Current", 4: "'=1+1", 6: '-42.50', 9: "'@home" });
     expect(rows[2]).toMatchObject({ 4: "' -5 off", 9: 'a = b' });
+  });
+  it('exports every kind in date order, in its own currency and the main one', () => {
+    const d = data({
+      accounts: [savings, spending, wallet],
+      txns: [
+        txn({ date: '2026-11-03', kind: 'income', accountId: 'eur', amount: 1_000, base: 1_100 }),
+        txn({ date: '2026-11-02', accountId: 'eur', amount: 200, base: 220 }),
+        txn({
+          date: '2026-11-01',
+          kind: 'transfer',
+          accountId: 'sav',
+          toAccountId: 'eur',
+          amount: 500,
+          toAmount: 455,
+        }),
+      ],
+    });
+    const rows = parseCSV(transactionsCSV(d)).slice(1);
+    expect(rows.map((r) => [...r.slice(0, 4), ...r.slice(6, 9)])).toEqual([
+      ['2026-11-01', 'transfer', 'Savings', 'Wallet', '5.00', 'USD', '5.00'],
+      ['2026-11-02', 'expense', 'Wallet', '', '-2.00', 'EUR', '-2.20'],
+      ['2026-11-03', 'income', 'Wallet', '', '10.00', 'EUR', '11.00'],
+    ]);
   });
   it('exports transactions as a spreadsheet-friendly CSV', () => {
     const rows = parseCSV(transactionsCSV(full()));

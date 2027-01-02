@@ -686,6 +686,25 @@ describe('the first day of the week', () => {
     expect(weekStartFor([locale])).toBe(day);
   });
 
+  it('comes from a table of its own where the browser does not know', () => {
+    const proto = Intl.Locale.prototype;
+    const had = ['getWeekInfo', 'weekInfo'].map(
+      (k) => [k, Object.getOwnPropertyDescriptor(proto, k)] as const,
+    );
+    for (const [k] of had)
+      Object.defineProperty(proto, k, { value: undefined, configurable: true });
+    try {
+      expect(
+        ['en-US', 'ar-EG', 'de-DE', 'ar-KW', 'pt-BR'].map((tag) => weekStartFor([tag])),
+      ).toEqual([0, 6, 1, 6, 0]);
+    } finally {
+      for (const [k, d] of had)
+        if (d) Object.defineProperty(proto, k, d);
+        else delete (proto as unknown as Record<string, unknown>)[k];
+    }
+    expect(typeof (proto as { getWeekInfo?: unknown }).getWeekInfo).toBe('function');
+  });
+
   it('is Monday when nothing says otherwise, and takes the first language that says', () => {
     expect(weekStart()).toBe(1);
     expect(weekStartFor([])).toBe(1);
