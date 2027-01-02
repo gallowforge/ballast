@@ -34,6 +34,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **A save that failed was silent.** A message now says that the last changes are not on this device, offers a backup, and goes away when a save succeeds.
 - **A backup kept in another main currency could be added to what was here**, and its euros were then counted as dollars. Such a backup can now only replace.
 - **Text in the CSV export** that begins with `=`, `+`, `-` or `@` now starts with an apostrophe, so a spreadsheet keeps it as text. Amounts are as before.
+- **Undoing an import after an earlier month had been imported** put back a starting balance from before both, while the earlier month stayed. The starting balance now goes back only while it is the one that import gave.
 
 ## 1.3.1 (2026-12-24)
 

@@ -130,6 +130,8 @@ export interface ImportBatch {
   to: ISODate;
   /** The statement's own closing balance, when it shows one. */
   closing?: Minor;
+  /** The starting balance this import gave the account. */
+  opening?: { amount: Minor; on: ISODate };
   /** The account's starting balance before this import changed it, restored on undo. */
   prevOpening?: { amount: Minor; on: ISODate };
 }

@@ -12,7 +12,9 @@ import {
   summarize,
 } from '../import/importer';
 import { applyImport, setRate, undoImport } from '../store/ops';
+import { backupJSON, parseBackup } from '../backup';
 import { balance } from '../ledger';
+import type { LedgerData } from '../model';
 import { data, savings, spending, txn } from './fixtures';
 
 const csv = readFileSync('tests/fixtures/sample-statement.csv', 'utf8');
@@ -292,6 +294,67 @@ describe('importing the sample CSV', () => {
     const d = data({ accounts: [spending], txns: [txn({ date: '2026-09-01', amount: 1 })] });
     expect(hasHistoryBefore(d, 'cur', '2026-10-01')).toBe(true);
     expect(hasHistoryBefore(d, 'cur', '2026-08-01')).toBe(false);
+  });
+});
+
+describe('undoing imports in any order', () => {
+  const first = { opening: 500, openedOn: '2026-01-01' };
+  const start = data({ accounts: [savings, { ...spending, ...first }] });
+  const bring = (d: LedgerData, month: string, amount: number) => {
+    const { op, id } = applyImport([], {
+      kind: 'csv',
+      profile: 'generic',
+      fileName: month,
+      accountId: 'cur',
+      from: `${month}-01`,
+      to: `${month}-28`,
+      opening: { amount, on: `${month}-01` },
+    });
+    return { d: op(d), id };
+  };
+  const cur = (d: LedgerData) => d.accounts.find((a) => a.id === 'cur')!;
+
+  it('keeps the starting balance a later import has set since', () => {
+    const november = bring(start, '2026-11', 9_000);
+    const october = bring(november.d, '2026-10', 7_000);
+    const left = undoImport(november.id)(october.d);
+    expect(cur(left)).toMatchObject({ opening: 7_000, openedOn: '2026-10-01' });
+    // What is left goes back to the start, not to the balance of an import that is gone.
+    expect(cur(undoImport(october.id)(left))).toMatchObject(first);
+  });
+  it('goes back one step at a time in the usual order', () => {
+    const november = bring(start, '2026-11', 9_000);
+    const october = bring(november.d, '2026-10', 7_000);
+    const back = undoImport(october.id)(october.d);
+    expect(cur(back)).toMatchObject({ opening: 9_000, openedOn: '2026-11-01' });
+    expect(cur(undoImport(november.id)(back))).toMatchObject(first);
+  });
+  it('keeps a starting balance typed since', () => {
+    const november = bring(start, '2026-11', 9_000);
+    const typed = {
+      ...november.d,
+      accounts: november.d.accounts.map((a) => (a.id === 'cur' ? { ...a, opening: 9_100 } : a)),
+    };
+    expect(cur(undoImport(november.id)(typed)).opening).toBe(9_100);
+  });
+  it('knows an import from before this was kept by its first day', () => {
+    const old = (d: LedgerData) => ({
+      ...d,
+      imports: d.imports.map(({ opening: _, ...b }) => b),
+    });
+    const november = bring(start, '2026-11', 9_000);
+    expect(cur(undoImport(november.id)(old(november.d)))).toMatchObject(first);
+    const october = bring(november.d, '2026-10', 7_000);
+    const left = undoImport(november.id)(old(october.d));
+    expect(cur(left).opening).toBe(7_000);
+    expect(cur(undoImport(october.id)(left))).toMatchObject(first);
+  });
+  it('is the same after a backup and restore', () => {
+    const november = bring(start, '2026-11', 9_000);
+    const back = parseBackup(backupJSON(november.d));
+    const { opening, prevOpening } = november.d.imports[0]!;
+    expect(opening).toEqual({ amount: 9_000, on: '2026-11-01' });
+    expect(back).toMatchObject({ ok: true, data: { imports: [{ opening, prevOpening }] } });
   });
 });
 

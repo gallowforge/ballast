@@ -241,6 +241,8 @@ export function sanitize(raw: unknown): Sanitized {
       : null,
   );
 
+  const starting = (v: unknown) =>
+    isObj(v) && int(v.amount) && isISODate(v.on) ? { amount: v.amount, on: v.on } : undefined;
   const imports = list(raw.imports, (b) =>
     typeof b.id === 'string' &&
     accountIds.has(str(b.accountId)) &&
@@ -258,9 +260,8 @@ export function sanitize(raw: unknown): Sanitized {
           from: b.from,
           to: b.to,
           ...(int(b.closing) ? { closing: b.closing } : {}),
-          ...(isObj(b.prevOpening) && int(b.prevOpening.amount) && isISODate(b.prevOpening.on)
-            ? { prevOpening: { amount: b.prevOpening.amount, on: b.prevOpening.on } }
-            : {}),
+          opening: starting(b.opening),
+          prevOpening: starting(b.prevOpening),
         }
       : null,
   );

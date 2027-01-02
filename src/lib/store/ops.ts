@@ -349,7 +349,10 @@ export function applyImport(rows: readonly ReviewRow[], meta: ImportMeta): { op:
           to: meta.to,
           closing: meta.closing,
           ...(meta.opening && before
-            ? { prevOpening: { amount: before.opening, on: before.openedOn } }
+            ? {
+                opening: meta.opening,
+                prevOpening: { amount: before.opening, on: before.openedOn },
+              }
             : {}),
         },
       ],
@@ -363,15 +366,34 @@ export const undoImport =
   (d) => {
     const batch = d.imports.find((b) => b.id === importId);
     const prev = batch?.prevOpening;
+    // The starting balance goes back only while it is still the one this import gave. An import
+    // from before that was kept is known by its first day.
+    const given = (amount: Minor, on: ISODate) =>
+      batch?.opening
+        ? amount === batch.opening.amount && on === batch.opening.on
+        : on === batch?.from;
     return {
       ...d,
       accounts: prev
         ? d.accounts.map((a) =>
-            a.id === batch!.accountId ? { ...a, opening: prev.amount, openedOn: prev.on } : a,
+            a.id === batch!.accountId && given(a.opening, a.openedOn)
+              ? { ...a, opening: prev.amount, openedOn: prev.on }
+              : a,
           )
         : d.accounts,
       txns: d.txns.filter((t) => t.importId !== importId),
-      imports: d.imports.filter((b) => b.id !== importId),
+      // A later import that took over from this one now goes back to what was there before both.
+      imports: d.imports
+        .filter((b) => b.id !== importId)
+        .map((b) =>
+          prev &&
+          b.prevOpening &&
+          b.accountId === batch!.accountId &&
+          b.at >= batch!.at &&
+          given(b.prevOpening.amount, b.prevOpening.on)
+            ? { ...b, prevOpening: prev }
+            : b,
+        ),
     };
   };
 
