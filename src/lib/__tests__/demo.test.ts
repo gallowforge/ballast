@@ -3,8 +3,8 @@ import { sanitize } from '../backup';
 import { cycleSummary } from '../calc/cycle';
 import { runway } from '../calc/runway';
 import { insights } from '../calc/insights';
-import { emptyData } from '../defaults';
-import { buildDemo, untouched } from '../demo';
+import { emptyData, untouched } from '../defaults';
+import { buildDemo } from '../demo';
 import { catchUp } from '../store/ops';
 import { balance } from '../ledger';
 

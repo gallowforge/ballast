@@ -2,7 +2,7 @@
 import { backupFileName, backupJSON } from './backup';
 import { toast } from './bus';
 import { today } from './dates';
-import { buildDemo, untouched } from './demo';
+import { untouched } from './defaults';
 import { browserPersistence } from './store/persist';
 import { apply, flushSync, getState, start } from './store/store';
 import { replaceAll } from './store/ops';
@@ -24,23 +24,25 @@ export function boot(): Promise<void> {
       () => document.visibilityState === 'hidden' && flushSync(),
     );
   }
-  booted ??= start(browserPersistence()).then(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('demo') === '1') {
-      const d = getState();
-      if (d.settings.demo || untouched(d)) apply(replaceAll(buildDemo(today())));
-      else kept = true;
-      params.delete('demo');
-      const q = params.toString();
-      history.replaceState(
-        history.state,
-        '',
-        location.pathname + (q ? `?${q}` : '') + location.hash,
-      );
-    }
-    if (getState().txns.length) void protect();
-  });
+  booted ??= begin();
   return booted;
+}
+
+async function begin(): Promise<void> {
+  const params = new URLSearchParams(location.search);
+  // The demo is fetched only when a link asks for it, and before the data is shown, so it is the
+  // first thing to appear.
+  const demo = params.get('demo') === '1' ? await import('./demo').catch(() => null) : null;
+  await start(browserPersistence());
+  if (demo) {
+    const d = getState();
+    if (d.settings.demo || untouched(d)) apply(replaceAll(demo.buildDemo(today())));
+    else kept = true;
+    params.delete('demo');
+    const q = params.toString();
+    history.replaceState(history.state, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+  }
+  if (getState().txns.length) void protect();
 }
 
 /** Asks the browser to keep this site's data even when storage runs low. */
@@ -71,6 +73,7 @@ export function exportBackup(): void {
   toast({ message: 'Backup saved', tone: 'good' });
 }
 
-export function loadDemo(): void {
+export async function loadDemo(): Promise<void> {
+  const { buildDemo } = await import('./demo');
   apply(replaceAll(buildDemo(today())), 'Load demo data');
 }

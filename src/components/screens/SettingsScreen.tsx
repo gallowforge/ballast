@@ -6,7 +6,7 @@ import { typedRate } from '@/lib/money/fx';
 import { CATEGORY_ICONS } from '@/lib/icons';
 import { balances } from '@/lib/ledger';
 import { mergeData, parseBackup, transactionsCSV } from '@/lib/backup';
-import { untouched } from '@/lib/demo';
+import { untouched } from '@/lib/defaults';
 import type { Account, AccountRole, Category, LedgerData } from '@/lib/model';
 import {
   addAccount,

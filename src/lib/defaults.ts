@@ -47,3 +47,13 @@ export function emptyData(base: string = FALLBACK_CURRENCY): LedgerData {
     dismissed: [],
   };
 }
+
+/** True while nothing has been set up or entered, so the demo takes no one's work away. */
+export function untouched(d: LedgerData): boolean {
+  return (
+    !d.settings.onboarded &&
+    !d.salary &&
+    !d.target &&
+    [d.accounts, d.txns, d.recurring, d.budgets, d.imports].every((list) => !list.length)
+  );
+}
