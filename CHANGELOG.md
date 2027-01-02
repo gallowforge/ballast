@@ -11,6 +11,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - The landing page shows Alex's books on one example day and says so, instead of the day the site happened to be built.
 - README, the landing, privacy and import pages and SECURITY.md say what the Content Security Policy covers: connections a page tries to open, not links you follow. They also say that Ballast works offline once you have opened the app, not from a visit to the landing page.
 - The mutation run on GitHub starts by hand only, not every week, and CONTRIBUTING.md describes building and testing a copy of your own: the project takes no issues, pull requests or support.
+- THIRD-PARTY.md lists Tailwind CSS, whose rules are in every page's stylesheet, and carries the copyright lines of Preact, Astro, Tailwind CSS and pdf.js.
 
 ### Fixed
 
