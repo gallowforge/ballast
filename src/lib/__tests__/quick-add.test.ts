@@ -73,6 +73,52 @@ describe('quick add', () => {
     ['5 fuel sunday', '2026-11-08'],
     ['5 fuel today', '2026-11-08'],
   ])('reads the day in %j', (s, date) => expect(q(s)!.date).toBe(date));
+  it.each([
+    ['5 fuel friday', '2026-11-06'],
+    ['5 fuel tues', '2026-11-03'],
+    ['5 fuel thurs', '2026-11-05'],
+    ['fri 5 fuel', '2026-11-06'],
+    ['fuel fri 5', '2026-11-06'],
+  ])('reads the day in %j and leaves the payee', (s, date) =>
+    expect(q(s)).toMatchObject({ date, payee: 'Fuel', amount: 500 }),
+  );
+  it.each([
+    ['6 fries', 'Fries'],
+    ['12 monoprix', 'Monoprix'],
+    ['12 saturn', 'Saturn'],
+    ['12 the sun newspaper', 'The Sun Newspaper'],
+    ['4 sunday times', 'Sunday Times'],
+  ])('does not take a day out of the words of %j', (s, payee) =>
+    expect(q(s)).toMatchObject({ date: '2026-11-08', payee, kind: 'expense' }),
+  );
+  it('takes "income" for money in only at either end, and never "in"', () => {
+    expect(q('40 dinner in town')).toMatchObject({
+      amount: 4000,
+      kind: 'expense',
+      payee: 'Dinner in Town',
+    });
+    expect(q('12 income tax')).toMatchObject({ kind: 'expense', payee: 'Income Tax' });
+    expect(q('income tax 12')).toMatchObject({ kind: 'expense', payee: 'Income Tax' });
+    expect(q('income 250 kestrel')).toMatchObject({ kind: 'income', payee: 'Kestrel' });
+    expect(q('income € 250 kestrel')).toMatchObject({ kind: 'income', currency: 'EUR' });
+    expect(q('250 kestrel income')).toMatchObject({ kind: 'income', payee: 'Kestrel' });
+    expect(q('250 kestrel')).toMatchObject({ kind: 'expense' });
+  });
+  it('takes a currency only right after the amount', () => {
+    expect(q('12 lunch eur')).toMatchObject({ amount: 1200, currency: undefined });
+    expect(q('lunch 12 eur')).toMatchObject({ currency: 'EUR', payee: 'Lunch' });
+  });
+  it('takes a code that is an everyday word for one only when it is meant', () => {
+    expect(q('15 try new sushi place')).toMatchObject({
+      currency: undefined,
+      payee: 'Try New Sushi Place',
+    });
+    expect(q('15 cop show tickets')).toMatchObject({ currency: undefined });
+    expect(q('15 TRY kebab')).toMatchObject({ currency: 'TRY', payee: 'Kebab' });
+    expect(q('15 try kebab', inBase('TRY'))).toMatchObject({ amount: 1500, payee: 'Kebab' });
+    const rated = data({ rates: { TRY: { rate: '0.024', on: '2026-11-01' } } });
+    expect(q('15 try kebab', rated)).toMatchObject({ currency: 'TRY', payee: 'Kebab' });
+  });
   it('uses your rules', () =>
     expect(q('8 blue door')).toMatchObject({ payee: 'Blue Door', categoryId: 'eating-out' }));
   it('rounds extra decimals to the currency', () => {

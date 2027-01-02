@@ -15,7 +15,16 @@ export interface QuickAdd {
   date: ISODate;
 }
 
-const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+// Each day by its name and its usual short forms, and nothing longer: "fries" is no Friday.
+const DAYS = [
+  /^sun(day)?$/,
+  /^mon(day)?$/,
+  /^tue(s|sday)?$/,
+  /^wed(s|nesday)?$/,
+  /^thu(r|rs|rsday)?$/,
+  /^fri(day)?$/,
+  /^sat(urday)?$/,
+];
 
 const SYMBOLS = '[$€£¥₹₩₺₱₫₦฿]';
 const SYMBOL = new RegExp(`^${SYMBOLS}$`);
@@ -27,6 +36,9 @@ const NUMBER = new RegExp(
 
 /** Codes whose money is written with a plain "$". */
 const DOLLARS = new Set(['USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'TWD', 'MXN', 'COP']);
+
+/** Codes that are also everyday words: "15 try the new place" is not in Turkish lira. */
+const WORDS = new Set(['try', 'cop']);
 
 /** The currency a symbol or everyday word means, for someone whose main currency is `base`. */
 function currencyWord(word: string, base: string): string | undefined {
@@ -65,8 +77,10 @@ function currencyWord(word: string, base: string): string | undefined {
 
 /**
  * Reads a one-line entry: "4.50 coffee", "lunch 12.5 yesterday", "+250 freelance",
- * "€12.99 amazon fri", "30 eur museum". A leading + means money in. The words become the payee
- * and pick the category through your rules and known merchants.
+ * "€12.99 amazon fri", "30 eur museum", "income 250 kestrel". A + before the amount means money
+ * in, and so does "income" at either end. A day counts at either end, a currency right after the
+ * amount. The other words become the payee and pick the category through your rules and known
+ * merchants.
  */
 export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): QuickAdd | null {
   // Digits of any script, and where the reader's language groups thousands with a space
@@ -81,8 +95,12 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
   let date = today;
   const words: string[] = [];
   const base = data.settings.base;
-  for (const raw of tokens) {
+  let afterAmount = -1;
+  for (const [i, raw] of tokens.entries()) {
     const t = raw.toLowerCase();
+    const next = tokens[i + 1]?.toLowerCase() ?? '';
+    const last = i === tokens.length - 1;
+    const beforeAmount = amountText === null && (NUMBER.test(next) || SYMBOL.test(next));
     // A currency symbol on its own before the amount ("$ 12 lunch", "€ 3.50 snacks").
     if (amountText === null && !code && SYMBOL.test(t)) {
       code = currencyWord(t, base);
@@ -94,16 +112,18 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
       const named = num[2] ?? num[4];
       const namedCode = named ? currencyWord(named, base) : undefined;
       if (!named || namedCode) {
-        income = num[1] === '+';
+        if (num[1] === '+') income = true;
         amountText = num[3]!;
+        afterAmount = i + 1;
         code = namedCode ?? code;
         continue;
       }
     }
     // A currency named after the amount ("12.99 usd", "30 euros").
-    if (amountText !== null && !code && t !== 'the') {
+    if (i === afterAmount && !code) {
       const named = currencyWord(t, base);
-      if (named) {
+      const meant = raw === named || named === base || (named && data.rates[named]);
+      if (named && (meant || !WORDS.has(t))) {
         code = named;
         continue;
       }
@@ -113,17 +133,12 @@ export function parseQuickAdd(text: string, data: LedgerData, today: ISODate): Q
       date = addDays(today, -1);
       continue;
     }
-    const dayIdx = DAYS.indexOf(t.slice(0, 3));
-    if (
-      dayIdx >= 0 &&
-      /^(sun|mon|tue|wed|thu|fri|sat)[a-z]*$/.test(t) &&
-      DAYS[dayIdx] === t.slice(0, 3)
-    ) {
-      const back = (weekday(today) - dayIdx + 7) % 7;
-      date = addDays(today, -back);
+    const day = DAYS.findIndex((d) => d.test(t));
+    if (day >= 0 && (i === 0 || last || beforeAmount)) {
+      date = addDays(today, -((weekday(today) - day + 7) % 7));
       continue;
     }
-    if (t === 'in' || t === 'income') {
+    if (t === 'income' && (last || (i === 0 && beforeAmount))) {
       income = true;
       continue;
     }
