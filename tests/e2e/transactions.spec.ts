@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { demo, nav, openAdd } from './helpers';
+import { demo, nav, open, openAdd } from './helpers';
 
 test('one line of text becomes a categorised transaction', async ({ page }) => {
   await demo(page, 'activity/');
@@ -71,6 +71,35 @@ test('Undo takes back the change its message names, or says why not', async ({ p
     await page.getByRole('option', { name: 'Undo: Delete transaction' }).click();
     await expect(page.getByRole('button', { name })).toBeVisible();
   }
+});
+
+test('the add sheet waits until the data has been read', async ({ page }) => {
+  await demo(page);
+  // A stand-in for a slow database: it answers once the page is told to let it.
+  await page.addInitScript(() => {
+    const real = IDBFactory.prototype.open;
+    const allowed = new Promise<void>((go) => Object.assign(window, { letItAnswer: go }));
+    IDBFactory.prototype.open = function (...args) {
+      const asked = {} as { result: IDBDatabase; onsuccess: () => void };
+      void allowed.then(() => {
+        const req = real.apply(this, args);
+        req.onsuccess = () => {
+          asked.result = req.result;
+          asked.onsuccess();
+        };
+      });
+      return asked as unknown as IDBOpenDBRequest;
+    };
+  });
+  await open(page, 'activity/?add=1');
+  const sheet = page.getByRole('dialog', { name: 'Add a transaction' });
+  await page.waitForTimeout(600);
+  await page.keyboard.press('n');
+  await page.waitForTimeout(200);
+  await expect(sheet).toBeHidden();
+  await page.evaluate(() => (window as unknown as { letItAnswer: () => void }).letItAnswer());
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('Account', { exact: true })).toHaveValue(/./);
 });
 
 test('the N key opens the add sheet, and Escape closes it', async ({ page, isMobile }) => {

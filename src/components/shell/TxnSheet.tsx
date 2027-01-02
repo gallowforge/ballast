@@ -8,7 +8,7 @@ import { rateFor } from '@/lib/ledger';
 import { parseQuickAdd } from '@/lib/quick-add';
 import { undoAction } from '@/lib/client';
 import { addAccount, addTxn, deleteTxns, learnRule, updateTxn } from '@/lib/store/ops';
-import { apply, getState, unreadable } from '@/lib/store/store';
+import { apply, getState, isReady } from '@/lib/store/store';
 import { uid } from '@/lib/ids';
 import { AmountInput, CategoryPicker, Field, Segmented, fromInput, toInput } from '../ui/Controls';
 import { Icon } from '../ui/Icon';
@@ -81,7 +81,8 @@ export function TxnSheet({ data, today }: Props) {
 
   useEffect(() => {
     const on = (e: Event) => {
-      if (unreadable()) return;
+      // What is added before the data has been read would be lost.
+      if (!isReady()) return;
       const { id, prefill } =
         (e as CustomEvent<{ id?: string; prefill?: TxnPrefill }>).detail ?? {};
       const t = id ? data.txns.find((x) => x.id === id) : undefined;

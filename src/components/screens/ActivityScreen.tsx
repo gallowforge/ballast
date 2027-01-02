@@ -40,8 +40,11 @@ export default function ActivityScreen() {
     const f = p.get('filter') as Filter | null;
     if (f && FILTERS.some((x) => x.id === f)) setFilter(f);
     if (p.get('q')) setQuery(p.get('q')!);
-    if (p.get('add') === '1') setTimeout(() => openTxn(), 300);
   }, []);
+  useEffect(() => {
+    if (ready && new URLSearchParams(location.search).get('add') === '1')
+      setTimeout(() => openTxn(), 300);
+  }, [ready]);
 
   useKey('/', (e) => {
     e.preventDefault();
