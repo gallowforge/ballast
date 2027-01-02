@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4321;
+// Not the port of `npm run dev` and `npm run serve`: the tests are for the build in dist/, and a
+// server that happens to answer there may hold something else.
+const PORT = 4391;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -22,7 +24,7 @@ export default defineConfig({
   webServer: {
     command: `node scripts/serve.mjs dist ${PORT}`,
     url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 60_000,
   },
   projects: [

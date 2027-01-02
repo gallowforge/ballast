@@ -83,7 +83,7 @@ Every calculation under `src/lib/money`, `src/lib/calc` and `src/lib/import` is 
 | All of CI at once | `npm run verify`                             | Chromium, network             |
 
 - **Unit tests** are in `src/lib/__tests__`. A file named after a module holds its behaviour; a file ending in `.edges.test.ts` holds the boundaries that mutation testing asked about. Coverage must stay above 90% of lines, statements and functions and 80% of branches, or `npm test -- --coverage` fails.
-- **Browser tests** run every scenario twice, on a desktop and on a phone screen, against the build served from `dist/`. They start their own server on port 4321. The accessibility audits are among them and fail on any WCAG 2.1 A or AA finding.
+- **Browser tests** run every scenario twice, on a desktop and on a phone screen, against the build served from `dist/`. They start their own server on port 4391, which has to be free. The accessibility audits are among them and fail on any WCAG 2.1 A or AA finding.
 - **Mutation testing** changes the code under `src/lib/money`, `src/lib/calc` and `src/lib/import` one small piece at a time and runs the unit tests against each change. It takes far longer than everything else together, so it is not part of `npm run verify`. To try one file: `npm run mutation -- --mutate src/lib/money/fx.ts`. The scope, the score and every survivor that remains are in [docs/mutation-testing.md](docs/mutation-testing.md).
 
 ## What CI runs
