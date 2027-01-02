@@ -29,7 +29,14 @@ const item = (str: string, x: number, y: number): TextItem => ({
 const statementOf = (...rows: Omit<StatementRow, 'line'>[]): ParsedStatement => ({
   rows: rows.map((r, i) => ({ line: i + 2, ...r })),
   skipped: [],
-  reconciliation: { checked: 0, matched: 0, mismatched: [], inferred: 0, unverified: [] },
+  reconciliation: {
+    checked: 0,
+    matched: 0,
+    mismatched: [],
+    inferred: 0,
+    unverified: [],
+    unread: [],
+  },
   descending: false,
 });
 

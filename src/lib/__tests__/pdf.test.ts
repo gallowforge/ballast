@@ -4,7 +4,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { detectMapping } from '../import/detect';
 import { groupLines, linesToTable, pageText, type TextItem } from '../import/pdf-layout';
 import { extractItems, PdfNoTextError, PdfPasswordError } from '../import/pdf-text';
-import { parseStatement } from '../import/statement';
+import { isSound, parseStatement } from '../import/statement';
 import { sourceFromPdf } from '../import/importer';
 
 const file = (name: string) => new Uint8Array(readFileSync(`tests/fixtures/${name}`));
@@ -103,6 +103,7 @@ describe('the sample statement PDF, end to end', () => {
     expect(s.rows).toHaveLength(expected.rows);
     expect(s.reconciliation.mismatched).toEqual([]);
     expect(s.reconciliation.matched).toBe(expected.rows);
+    expect(isSound(s.reconciliation)).toBe(true);
     expect(s.reconciliation.opening).toBe(expected.opening);
     expect(s.reconciliation.closing).toBe(expected.closing);
     expect(-s.rows.filter((r) => r.amount < 0).reduce((a, r) => a + r.amount, 0)).toBe(

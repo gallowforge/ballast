@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Mapping, Role } from '../import/detect';
-import { parseStatement } from '../import/statement';
+import { isSound, parseStatement } from '../import/statement';
 import { phrases } from '../import/words';
 
 const HEAD: Record<Role, string> = {
@@ -519,6 +519,66 @@ describe('the running balance, at the edges', () => {
       ['30/11/2026', 'Closing balance', '', '', '95.750'],
     ]);
     expect(s.reconciliation).toMatchObject({ opening: 100_000, closing: 95_750, mismatched: [3] });
+  });
+});
+
+describe('whether everything was read', () => {
+  const OPEN = ['01/11/2026', 'Opening balance', '', '', '100.000'];
+  const sound = (...rows: string[][]) => {
+    const { reconciliation: r } = read(DDCB, [OPEN, ...rows]);
+    return { unread: r.unread, ends: r.ends, closing: r.closing, sound: isSound(r) };
+  };
+  const COFFEE = ['02/11/2026', 'Coffee', '3.500', '', '96.500'];
+
+  it('is so when every line follows and the stated closing balance agrees', () => {
+    expect(sound(COFFEE)).toEqual({ unread: [], ends: 96_500, closing: 96_500, sound: true });
+    expect(sound(COFFEE, ['30/11/2026', 'Closing balance', '', '', '96.500']).sound).toBe(true);
+  });
+  it('is not while a line with an amount or a balance was left out', () => {
+    const cases: string[][] = [
+      ['', 'Rent', '50.000', '', '46.500'],
+      ['31/02/2026', 'Rent', '50.000', '', ''],
+      ['soon', 'Rent', '', '', '46.500'],
+      ['03/11/2026', 'Rent', '50.0.00', '', ''],
+      ['', 'Rent', '50.0.00', '', ''],
+      ['', '', '', '', '46.500'],
+    ];
+    for (const row of cases) {
+      expect(sound(COFFEE, row)).toMatchObject({ unread: [4], sound: false });
+    }
+  });
+  it('does not mind lines that hold neither', () => {
+    const quiet = sound(
+      ['Date', 'Description', 'Debit', 'Credit', 'Balance'],
+      COFFEE,
+      ['Page 1 of 3', '', '', '', 'Page 1 of 3'],
+      ['', '', '', '', '1 / 3'],
+      ['', '', '', '', '3'],
+      ['', 'Total', '3.500', '0.000', '96.500'],
+      ['03/11/2026', 'Waived fee', '0.000', '', '96.500'],
+      ['04/11/2026', 'Notice', '', '', '96.500'],
+      ['05/11/2026', 'Notice', '', '', ''],
+    );
+    expect(quiet).toMatchObject({ unread: [], sound: true });
+  });
+  it('is not when the stated closing balance is another one', () => {
+    expect(sound(COFFEE, ['30/11/2026', 'Closing balance', '', '', '46.500'])).toEqual({
+      unread: [],
+      ends: 96_500,
+      closing: 46_500,
+      sound: false,
+    });
+  });
+  it('is not when a line does not follow, a direction was guessed or nothing could be checked', () => {
+    expect(sound(['02/11/2026', 'Coffee', '3.500', '', '90.000']).sound).toBe(false);
+    const guessed = read(DAB, [
+      ['02/11/2026', 'Coffee', '3.500', '96.500'],
+      ['03/11/2026', 'Tea', '2.000', '94.500'],
+    ]).reconciliation;
+    expect(guessed).toMatchObject({ checked: 1, unverified: [2] });
+    expect(isSound(guessed)).toBe(false);
+    const bare = read(['date', 'description', 'amount'], [['02/11/2026', 'Coffee', '-3.500']]);
+    expect(isSound(bare.reconciliation)).toBe(false);
   });
 });
 

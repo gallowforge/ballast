@@ -118,8 +118,9 @@ import { SITE, url } from '@/lib/site';
     </li>
     <li>
       <strong>The running balance check.</strong> Each row's balance must equal the previous balance
-      plus that row's amount. When every row agrees, nothing was misread. When the amounts have no
-      signs, the balance says which way the money went.
+      plus that row's amount. When every row agrees and no line was left out, the amounts were read
+      correctly. Lines that do not follow, or could not be read, are listed. When the amounts have
+      no signs, the balance says which way the money went.
     </li>
     <li>
       <strong>No duplicates.</strong> Each line gets a fingerprint from its account, date, amount

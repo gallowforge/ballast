@@ -32,12 +32,27 @@ export interface Reconciliation {
   mismatched: number[];
   /** Balance before the first row (from an opening-balance line, or worked out). */
   opening?: number;
-  /** Balance after the last row. */
+  /** Balance after the last row: the one stated on a closing line, or else worked out. */
   closing?: number;
+  /** Where the rows end, worked out from the last stated balance. */
+  ends?: number;
+  /** Lines that were left out although they hold an amount or a balance. */
+  unread: number[];
   /** Signs that were worked out from the running balance. */
   inferred: number;
   /** Lines whose direction could not be checked (the first row with no opening balance). */
   unverified: number[];
+}
+
+/** True when every line was read and nothing in the statement contradicts another part of it. */
+export function isSound(r: Reconciliation): boolean {
+  return (
+    r.checked > 0 &&
+    !r.mismatched.length &&
+    !r.unverified.length &&
+    !r.unread.length &&
+    r.closing === r.ends
+  );
 }
 
 export interface ParsedStatement {
@@ -126,8 +141,21 @@ export function parseStatement(
   );
   const unmarked = marks.size === 1 && marks.has('C') ? -1 : 1;
 
+  // Whether a line holds money, readable or not. Page numbers ("Page 1 of 3", "1 / 3", a "3" with
+  // nothing beside it) are not money.
+  const holdsMoney = (r: readonly string[]) => {
+    const alone = r.filter((v) => v.trim()).length === 1;
+    return money.some((i) => {
+      const s = cell(r, i);
+      if (!/\p{Nd}/u.test(s) || /\p{Nd}\s*(?:\/|\P{Nd}*\p{L}{2})\P{Nd}*\p{Nd}/u.test(s))
+        return false;
+      return amt(s)?.minor !== 0 && !(alone && /^\p{Nd}{1,4}$/u.test(s));
+    });
+  };
+
   const rows: (StatementRow & { signed: boolean; hasAmount: boolean })[] = [];
   const skipped: ParsedStatement['skipped'] = [];
+  const unread: number[] = [];
   let opening: number | undefined;
   let closing: number | undefined;
   let anySigned = false;
@@ -164,8 +192,12 @@ export function parseStatement(
       const prev = rows[rows.length - 1];
       const onlyText =
         desc && [c.debit, c.credit, c.amount, c.balance].every((i) => !amt(cell(r, i)));
-      if (prev && onlyText) prev.description = `${prev.description} ${desc}`.trim();
-      else skipped.push({ line, reason: 'No date' });
+      const holds = holdsMoney(r);
+      if (prev && onlyText && !holds) prev.description = `${prev.description} ${desc}`.trim();
+      else {
+        skipped.push({ line, reason: 'No date' });
+        if (holds) unread.push(line);
+      }
       return;
     }
 
@@ -195,6 +227,7 @@ export function parseStatement(
     }
     if (amount === null && bal === undefined) {
       skipped.push({ line, reason: 'No amount' });
+      if (holdsMoney(r)) unread.push(line);
       return;
     }
     if (amount === 0) {
@@ -255,11 +288,12 @@ export function parseStatement(
     const first = ordered.find((r) => r.balance !== undefined);
     if (first) opening = first.balance! - first.amount;
   }
-  const lastBal = [...ordered].reverse().find((r) => r.balance !== undefined)?.balance;
-  if (closing === undefined && lastBal !== undefined) {
-    const lastIdx = ordered.findLastIndex((r) => r.balance !== undefined);
-    closing = lastBal + ordered.slice(lastIdx + 1).reduce((s, r) => s + r.amount, 0);
-  }
+  const lastIdx = ordered.findLastIndex((r) => r.balance !== undefined);
+  let ends: number | undefined;
+  if (lastIdx >= 0)
+    ends =
+      ordered[lastIdx]!.balance! + ordered.slice(lastIdx + 1).reduce((s, r) => s + r.amount, 0);
+  closing ??= ends;
 
   // What moved no money in the end (a balance stated without an amount) is left out like any
   // other line that could not become a transaction, and listed with them.
@@ -275,7 +309,17 @@ export function parseStatement(
   return {
     rows: clean,
     skipped,
-    reconciliation: { checked, matched, mismatched, opening, closing, inferred, unverified },
+    reconciliation: {
+      checked,
+      matched,
+      mismatched,
+      opening,
+      closing,
+      ends,
+      unread,
+      inferred,
+      unverified,
+    },
     from: days[0],
     to: days[days.length - 1],
     descending,

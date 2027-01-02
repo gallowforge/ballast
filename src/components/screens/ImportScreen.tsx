@@ -24,6 +24,8 @@ import {
   type FileKind,
 } from '@/lib/import/file';
 import { PdfPasswordError } from '@/lib/import/pdf-text';
+import { isSound } from '@/lib/import/statement';
+import { verdict } from '@/lib/import/verdict';
 import type { AccountRole } from '@/lib/model';
 import { uid } from '@/lib/ids';
 import { addAccount, applyImport, undoImport } from '@/lib/store/ops';
@@ -68,6 +70,10 @@ export default function ImportScreen() {
     accountId: string;
     closing?: number;
     to: string;
+    /** Every line was read and agrees with the running balance. */
+    sound: boolean;
+    /** How many lines with an amount or a balance could not be read. */
+    unread: number;
   } | null>(null);
   const [drag, setDrag] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -221,6 +227,8 @@ export default function ImportScreen() {
       accountId: target,
       closing: statement.reconciliation.closing,
       to: statement.to ?? today,
+      sound: isSound(statement.reconciliation),
+      unread: statement.reconciliation.unread.length,
     });
     setStep('done');
     setFile(null);
@@ -388,8 +396,8 @@ export default function ImportScreen() {
                 every connection to one.
               </li>
               <li>
-                Every row is checked against the statement's running balance, so nothing is misread
-                silently.
+                Every row is checked against the statement's running balance, and a line that cannot
+                be read is listed, so nothing is missed silently.
               </li>
               <li>Import the same statement twice and nothing is added twice.</li>
               <li>Every import can be undone in one tap.</li>
@@ -654,6 +662,7 @@ export default function ImportScreen() {
           view={view}
           setView={setView}
           statement={statement}
+          source={source}
           code={acctCurrency}
           matchOpening={matchOpening}
           setMatchOpening={setMatchOpening}
@@ -665,7 +674,7 @@ export default function ImportScreen() {
 
       {step === 'done' && done && (
         <section class="animate-rise max-w-2xl" aria-labelledby="done-title">
-          <p class="caps text-good">Done, and checked</p>
+          <p class="caps text-good">{done.sound ? 'Done, and checked' : 'Done'}</p>
           <h2
             id="done-title"
             ref={headingRef}
@@ -674,8 +683,19 @@ export default function ImportScreen() {
           >
             {plural(done.count, 'transaction')} imported
           </h2>
+          {done.unread > 0 && (
+            <p class="bg-warn-soft text-warn mt-4 max-w-lg rounded-md px-4 py-3 text-sm font-semibold">
+              {plural(done.unread, 'line')} of the statement could not be read, and{' '}
+              {done.unread === 1 ? 'was' : 'were'} not imported. Add what is missing by hand.
+            </p>
+          )}
           {done.closing !== undefined && (
-            <BalanceCheck accountId={done.accountId} closing={done.closing} date={done.to} />
+            <BalanceCheck
+              accountId={done.accountId}
+              closing={done.closing}
+              date={done.to}
+              whole={!done.unread}
+            />
           )}
           <div class="mt-8 flex flex-wrap gap-2">
             <a href={url('activity/')} class="btn btn-primary">
@@ -706,16 +726,26 @@ function BalanceCheck({
   accountId,
   closing,
   date,
+  whole,
 }: {
   accountId: string;
   closing: number;
   date: string;
+  /** False while lines of the statement are missing: its last balance may be one of them. */
+  whole: boolean;
 }) {
   const { data } = useLedger();
   const acct = data.accounts.find((a) => a.id === accountId);
   if (!acct) return null;
   const mine = balance(data, accountId, date);
   const code = acct.currency;
+  if (mine === closing && !whole)
+    return (
+      <p class="text-muted mt-4 max-w-lg">
+        <bdi>{acct.name}</bdi> shows <Money value={mine} code={code} class="text-fg font-bold" /> on{' '}
+        {formatLong(date)}. Compare it with the statement once the missing lines are in.
+      </p>
+    );
   return mine === closing ? (
     <p class="text-muted mt-4 max-w-lg">
       <span class="text-good font-bold">Balances match.</span> <bdi>{acct.name}</bdi> shows{' '}
@@ -740,6 +770,7 @@ function Review({
   view,
   setView,
   statement,
+  source,
   code,
   matchOpening,
   setMatchOpening,
@@ -753,6 +784,7 @@ function Review({
   view: View;
   setView: (v: View) => void;
   statement: NonNullable<ReturnType<typeof readStatement>>;
+  source: Source;
   code: string;
   matchOpening: boolean;
   setMatchOpening: (v: boolean) => void;
@@ -764,6 +796,7 @@ function Review({
   const [limit, setLimit] = useState(150);
   const sum = summarize(rows);
   const rec = statement.reconciliation;
+  const said = verdict(rec, code);
   const exp = currency(code).exp;
   const cats = data.categories.filter((c) => !c.archived);
   const others = data.accounts.filter((a) => a.id !== accountId && !a.archived);
@@ -797,30 +830,36 @@ function Review({
           Payees are tidied and categories guessed; change anything before you import.
         </p>
         <div
-          class={`mt-4 flex items-start gap-3 rounded-md px-4 py-3 text-sm font-semibold ${rec.checked && !rec.mismatched.length ? 'bg-good-soft text-good' : rec.mismatched.length ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted'}`}
+          class={`mt-4 flex items-start gap-3 rounded-md px-4 py-3 text-sm font-semibold ${said.tone === 'good' ? 'bg-good-soft text-good' : said.tone === 'warn' ? 'bg-warn-soft text-warn' : 'bg-sunken text-muted'}`}
           role="status"
         >
           <Icon
-            name={
-              rec.checked && !rec.mismatched.length
-                ? 'shield'
-                : rec.mismatched.length
-                  ? 'alert'
-                  : 'info'
-            }
+            name={said.tone === 'good' ? 'shield' : said.tone === 'warn' ? 'alert' : 'info'}
             size={19}
             class="mt-0.5 flex-none"
           />
-          <span>
-            {rec.checked && !rec.mismatched.length
-              ? `All ${plural(rec.checked, 'row')} match the statement's running balance, to the last ${exp === 2 ? 'cent' : 'digit'}.`
-              : rec.mismatched.length
-                ? `${plural(rec.mismatched.length, 'row')} do not follow the running balance (line ${rec.mismatched.slice(0, 5).join(', ')}${rec.mismatched.length > 5 ? '…' : ''}). Check the columns, or import anyway.`
-                : 'This statement has no running balance, so the rows could not be cross-checked.'}
-            {rec.inferred > 0 &&
-              ` ${plural(rec.inferred, 'sign was', 'signs were')} worked out from the balance.`}
-          </span>
+          <span>{said.text}</span>
         </div>
+        {statement.skipped.length > 0 && (
+          <details class="mt-3 text-sm" open={rec.unread.length > 0}>
+            <summary class="text-muted cursor-pointer font-semibold">
+              {plural(statement.skipped.length, 'line')} of the file left out
+            </summary>
+            <ul class="divide mt-1">
+              {statement.skipped.slice(0, 100).map((s) => (
+                <li key={s.line} class="grid grid-cols-[4.5rem_6.5rem_1fr] gap-3 py-2">
+                  <span class="text-subtle font-semibold">Line {s.line}</span>
+                  <span class={rec.unread.includes(s.line) ? 'text-warn font-semibold' : ''}>
+                    {s.reason}
+                  </span>
+                  <span class="text-muted min-w-0 break-words" dir="auto">
+                    {source.table[s.line - 1]!.filter((v) => v.trim()).join(' · ')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             ['To import', String(sum.count)],
