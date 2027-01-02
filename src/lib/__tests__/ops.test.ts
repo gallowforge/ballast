@@ -390,6 +390,27 @@ describe('learning from a correction', () => {
     expect(removeRule(d.rules[0]!.id)(d).rules).toHaveLength(0);
     expect(learnRule(d, '1234', 'other').others).toBe(0);
   });
+  it('counts what is left to sort, and knows what it has learned', () => {
+    let d = {
+      ...base(),
+      txns: [
+        txn({ id: 'a', date: '2026-11-01', amount: 1, payee: 'Blue Door Bakery' }),
+        txn({ id: 'b', date: '2026-11-03', amount: 2, payee: 'Blue Door Bakery' }),
+      ],
+    };
+    d = updateTxn('a', { categoryId: 'eating-out' })(d);
+    expect(learnRule(d, 'BLUE DOOR BAKERY', 'eating-out')).toMatchObject({
+      others: 1,
+      fresh: true,
+    });
+    d = updateTxn('b', { categoryId: 'eating-out' })(d);
+    const last = learnRule(d, 'BLUE DOOR BAKERY', 'eating-out');
+    expect(last).toMatchObject({ others: 0, fresh: true });
+    d = last.op(d);
+    expect(learnRule(d, 'BLUE DOOR BAKERY', 'eating-out').fresh).toBe(false);
+    expect(learnRule(d, 'BLUE DOOR BAKERY', 'groceries').fresh).toBe(true);
+    expect(learnRule(d, '1234', 'other').fresh).toBe(false);
+  });
 });
 
 describe('catching up', () => {

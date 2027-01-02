@@ -14,6 +14,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **The import review said that all rows match after lines had been left out.** A line with an amount or a balance but no readable date was dropped in silence. The review now lists every line it leaves out and why, compares the stated closing balance with where the rows end, and says when a direction is a guess. It confirms a statement, and the last page says "checked", only when none of that is open.
 - **Quick add took words apart.** `6 fries` was dated last Friday, `40 dinner in town` and `12 income tax` were money in, `15 try the new place` was in Turkish lira. Only real day names count, at either end; "income" counts at either end and "in" no longer does; a currency is read right after the amount.
 - **Editing the name or category of a transaction in a foreign currency revalued it** at today's exchange rate, and a transfer's received amount with it. Only a changed amount or account does that now.
+- **The offer to remember a category counted the transaction just corrected**, so it said "1 more" when there was none. It now counts the others, and asks about future imports when there are none. README, About and Settings say that a rule is offered, not made on its own.
 
 ## 1.3.1 (2026-12-24)
 

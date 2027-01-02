@@ -227,16 +227,18 @@ export const dismiss =
 
 /**
  * Remembers a merchant's category (and clean name) and applies it to every other uncategorised
- * transaction from the same merchant. Returns the op and how many it will touch.
+ * transaction from the same merchant. Returns the op, how many it will touch, and whether the
+ * rule would be a new one.
  */
 export function learnRule(
   data: LedgerData,
   raw: string,
   categoryId: string,
   payee?: string,
-): { op: Op; others: number } {
+): { op: Op; others: number; fresh: boolean } {
   const match = ruleKey(raw);
-  if (!match) return { op: (d) => d, others: 0 };
+  if (!match) return { op: (d) => d, others: 0, fresh: false };
+  const fresh = !data.rules.some((r) => r.match === match && r.categoryId === categoryId);
   const hits = (t: Txn) =>
     t.kind !== 'transfer' && !t.categoryId && merchantKey(t.payee).includes(match);
   const others = data.txns.filter(hits).length;
@@ -248,7 +250,7 @@ export function learnRule(
       txns: d.txns.map((t) => (hits(t) ? { ...t, categoryId } : t)),
     };
   };
-  return { op, others };
+  return { op, others, fresh };
 }
 
 export const removeRule =

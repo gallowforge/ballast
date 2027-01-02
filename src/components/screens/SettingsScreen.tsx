@@ -370,7 +370,8 @@ export default function SettingsScreen() {
             What Ballast has learned
           </h2>
           <p class="text-muted text-sm">
-            When you recategorise an imported transaction, the merchant is remembered for next time.
+            When you recategorise an imported transaction and say yes, its merchant is remembered
+            for next time.
           </p>
           <div class="divide mt-3">
             {data.rules.map((r) => (

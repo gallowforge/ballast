@@ -7,7 +7,7 @@ import type { LedgerData, Txn, TxnKind } from '@/lib/model';
 import { rateFor } from '@/lib/ledger';
 import { parseQuickAdd } from '@/lib/quick-add';
 import { addAccount, addTxn, deleteTxns, learnRule, updateTxn } from '@/lib/store/ops';
-import { apply, undo } from '@/lib/store/store';
+import { apply, getState, undo } from '@/lib/store/store';
 import { uid } from '@/lib/ids';
 import { AmountInput, CategoryPicker, Field, Segmented, fromInput, toInput } from '../ui/Controls';
 import { Icon } from '../ui/Icon';
@@ -205,19 +205,18 @@ export function TxnSheet({ data, today }: Props) {
       toast({ message: 'Saved', tone: 'good', action: { label: 'Undo', run: () => undo() } });
       if (changedCategory && editing.source === 'import') {
         const raw = editing.note ?? editing.payee;
-        const learned = learnRule(data, raw, input.categoryId!, input.payee);
-        if (learned.others > 0) {
+        // Counted after the edit, so the transaction just saved is not one of the others.
+        const learned = learnRule(getState(), raw, input.categoryId!, input.payee);
+        if (learned.others > 0 || learned.fresh) {
           const name =
             data.categories.find((c) => c.id === input.categoryId)?.name ?? 'this category';
           setTimeout(
             () =>
               toast({
-                message: `Put ${learned.others} more from ${input.payee} in ${name}, now and in future imports?`,
-                action: {
-                  label: 'Yes',
-                  run: () =>
-                    apply(learnRule(data, raw, input.categoryId!, input.payee).op, 'Learn rule'),
-                },
+                message: learned.others
+                  ? `Put ${learned.others} more from ${input.payee} in ${name}, now and in future imports?`
+                  : `Put ${input.payee} in ${name} in future imports too?`,
+                action: { label: 'Yes', run: () => apply(learned.op, 'Learn rule') },
                 ms: 9000,
               }),
             350,

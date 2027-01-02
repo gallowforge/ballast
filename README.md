@@ -38,7 +38,7 @@ Ballast pays you a fixed salary from your savings, keeps the bills still to come
 - **Any bank, no bank in particular.** There are no profiles for named banks. One reader takes a PDF or CSV from anywhere: it recognises column headings in about twenty languages, works the columns out from their values when it does not know the headings, and lets you match them by hand before anything is imported.
 - **Written the way your bank writes.** `08/11/2026`, `11/08/2026`, `2026-11-08`, `20261108`, `2026年11月8日` or `8 nov. 2026`; `1,234.56`, `1.234,56`, `1 234,56`, `1'234.56` or `12,34,567.50`; a minus in front or behind, brackets, `DR` and `CR`; digits of any script; and files saved in older encodings than UTF-8.
 - **Never twice.** Overlapping statements add only what is new, and a line that matches something you entered by hand, or the salary Ballast moved itself, is left out. Every import undoes in one tap.
-- **Tidy without effort.** Card numbers and terminal codes are stripped, and every category you correct becomes a rule for the next statement.
+- **Tidy without effort.** Card numbers and terminal codes are stripped, and when you correct the category of an imported transaction, Ballast offers to remember it for the next statement.
 
 ## See where the money went
 
@@ -237,7 +237,7 @@ What Ballast does not do, and what has and has not been proven.
 - **The interface is in English**, and laid out left to right. Amounts follow your browser's notation and names keep their own direction, but menus, dates (`18 Nov 2026`) and messages are English.
 - **Statements must contain text.** A scanned PDF is a picture, cannot be read, and Ballast says so. There is no profile for any named bank: the one reader either recognises the headings, works the columns out, or asks you to match them.
 - **A date like `03/04/2026`** is settled from the rest of the column. When no row decides it, Ballast reads day first, and the order can be changed before importing.
-- **Categories are guessed from English words** and from common ones in German, French, Spanish, Portuguese, Italian, Dutch and Turkish. In other languages the first import arrives uncategorised; each one you set becomes a rule.
+- **Categories are guessed from English words** and from common ones in German, French, Spanish, Portuguese, Italian, Dutch and Turkish. In other languages the first import arrives uncategorised; as you sort its transactions in Activity, one at a time, Ballast offers to make a rule of each.
 - **Month names in statements** come from the browser's language data, so a browser with fewer languages built in recognises fewer.
 - **Forty currencies**, with zero, two or three decimals. Others cannot be chosen. No rates are fetched: you enter them.
 - **No sync.** Moving between devices is an exported backup, restored on the other.
