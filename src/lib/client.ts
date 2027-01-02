@@ -80,7 +80,7 @@ export function download(name: string, text: string, type: string): void {
 
 export function exportBackup(): void {
   download(backupFileName(), backupJSON(getState()), 'application/json');
-  toast({ message: 'Backup saved', tone: 'good' });
+  toast({ message: 'Backup sent to your downloads', tone: 'good' });
 }
 
 /** The Undo button for a message about the change just made. It takes back that change only. */

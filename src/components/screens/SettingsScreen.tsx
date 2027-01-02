@@ -71,7 +71,7 @@ export default function SettingsScreen() {
     window.addEventListener('beforeinstallprompt', on);
     if (location.hash)
       setTimeout(
-        () => document.querySelector(location.hash)?.scrollIntoView({ block: 'start' }),
+        () => document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start' }),
         200,
       );
     return () => window.removeEventListener('beforeinstallprompt', on);
@@ -82,6 +82,9 @@ export default function SettingsScreen() {
     restore && restore.data.settings.base !== data.settings.base
       ? restore.data.settings.base
       : undefined;
+
+  // Accounts or a budget without a transaction yet are someone's own work too.
+  const fresh = untouched(data);
 
   if (!ready) return <Skeleton class="h-[40rem] rounded-md" />;
   const base = data.settings.base;
@@ -468,7 +471,7 @@ export default function SettingsScreen() {
             <span class="text-muted">
               You are viewing demo data. Delete everything above to start your own.
             </span>
-          ) : untouched(data) ? (
+          ) : fresh ? (
             <button type="button" class="btn btn-ghost btn-sm" onClick={loadDemo}>
               <Icon name="sparkle" size={16} /> Load demo data
             </button>
@@ -550,7 +553,7 @@ export default function SettingsScreen() {
             <button type="button" class="btn btn-ghost mr-auto" onClick={() => setRestore(null)}>
               Cancel
             </button>
-            {data.txns.length > 0 && !otherBase && (
+            {!fresh && !otherBase && (
               <button
                 type="button"
                 class="btn btn-soft"
@@ -587,17 +590,17 @@ export default function SettingsScreen() {
                 });
               }}
             >
-              {data.txns.length ? 'Replace everything' : 'Restore'}
+              {fresh ? 'Restore' : 'Replace everything'}
             </button>
           </>
         }
       >
         <p class="text-muted">
-          {data.txns.length
-            ? otherBase
+          {fresh
+            ? 'The backup becomes your data on this device.'
+            : otherBase
               ? `Replace swaps your current data for the backup. The two cannot be added together: the main currency of the backup is ${otherBase}, and here it is ${data.settings.base}.`
-              : 'Replace swaps your current data for the backup. Add keeps what is here and brings in anything new from the backup.'
-            : 'The backup becomes your data on this device.'}
+              : 'Replace swaps your current data for the backup. Add keeps what is here and brings in anything new from the backup.'}
         </p>
       </Sheet>
 
@@ -642,7 +645,7 @@ export default function SettingsScreen() {
         }
       >
         <p class="text-muted">
-          {data.txns.length && !data.settings.demo
+          {!fresh && !data.settings.demo
             ? 'If you might want any of it back, export a backup first.'
             : 'Nothing of yours is stored yet, so there is nothing to lose.'}
         </p>
