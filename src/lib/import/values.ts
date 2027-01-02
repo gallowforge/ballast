@@ -240,6 +240,13 @@ const SYMBOL = /\p{Sc}/gu;
 // (Haben).
 const MARKER = /(?:\s+(DR|CR|D|C|S|H)|(?<=\d)(DR|CR))\.?$/i;
 
+/** The debit (D) or credit (C) mark after an amount, or nothing when it carries none. */
+export function amountMark(raw: string): 'D' | 'C' | undefined {
+  const m = MARKER.exec(raw.normalize('NFKC').trim());
+  if (!m) return undefined;
+  return /^[DS]/i.test((m[1] ?? m[2])!) ? 'D' : 'C';
+}
+
 interface Shape {
   neg: boolean;
   signed: boolean;

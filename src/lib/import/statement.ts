@@ -1,6 +1,6 @@
 import type { ISODate } from '../dates';
 import type { Mapping } from './detect';
-import { detectDecimal, parseAmount, parseDate } from './values';
+import { amountMark, detectDecimal, parseAmount, parseDate } from './values';
 import {
   CARRIED_WORDS,
   CLOSING_WORDS,
@@ -114,6 +114,18 @@ export function parseStatement(
         );
   const amt = (s: string) => (s ? parseAmount(s, opts.exp, decimal) : null);
 
+  // A statement that marks only one direction ("40.00 CR" among plain figures) leaves the other
+  // unmarked: a plain amount is then the opposite of the marked ones. The mark on a line that
+  // states a balance says nothing about the others.
+  const marks = new Set(
+    table.slice(mapping.header + 1).flatMap((r) => {
+      const desc = cell(r, c.desc);
+      if (isOpening.said(desc) || isClosing.said(desc)) return [];
+      return amountMark(cell(r, c.amount)) ?? [];
+    }),
+  );
+  const unmarked = marks.size === 1 && marks.has('C') ? -1 : 1;
+
   const rows: (StatementRow & { signed: boolean; hasAmount: boolean })[] = [];
   const skipped: ParsedStatement['skipped'] = [];
   let opening: number | undefined;
@@ -170,7 +182,7 @@ export function parseStatement(
     if (amount === null && c.amount >= 0) {
       const a = amt(cell(r, c.amount));
       if (a) {
-        amount = a.minor;
+        amount = a.signed ? a.minor : a.minor * unmarked;
         signed = a.signed;
         // A "debit or credit" column decides the direction when it says one of the two. A
         // column that names the kind of transaction instead ("Card", "Transfer") decides nothing.

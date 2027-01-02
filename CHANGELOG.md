@@ -9,6 +9,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Amounts in a field, where the comma is the decimal mark.** A saved amount was put back into its field with a dot, so in a three-decimal currency opening and saving an entry could multiply it by a thousand. A field now shows an amount the way it is typed.
 - **A typed exchange rate with three decimals** (`1,085`) was stored as 1085 where the comma is the decimal mark. Rates are now read like typed amounts.
 - **A transaction whose text held an opening or closing phrase** (`CREDIT REPORT`, `Übertrag auf Sparkonto`, `Refund of closing balance`) was taken for the line that states a balance and left out of the import without a word. Such a line now has to move no money, or to begin with the phrase and only repeat its balance.
+- **Statements that mark only credits.** With `CR` on payments and nothing on purchases, as card statements print them, every row came out as money in. Unmarked amounts are now read as the opposite of the marked ones, and the running balance still has the last word.
 
 ## 1.3.1 (2026-12-24)
 

@@ -389,6 +389,56 @@ describe('the running balance, at the edges', () => {
     expect(amounts(s)).toEqual([-1000, -2000, 3000, 4000, -5000]);
     expect(s.reconciliation).toMatchObject({ inferred: 2, matched: 4, mismatched: [6] });
   });
+  it('reads unmarked amounts as the opposite of the marked ones', () => {
+    const DA: Role[] = ['date', 'description', 'amount'];
+    const card = read(DA, [
+      ['02/11/2026', 'A', '12.500'],
+      ['03/11/2026', 'Payment', '40.000 CR'],
+      ['04/11/2026', 'B', '3.000'],
+    ]);
+    expect(amounts(card)).toEqual([-12_500, 40_000, -3_000]);
+    const debits = read(DA, [
+      ['02/11/2026', 'A', '12.500 DR'],
+      ['03/11/2026', 'Salary', '40.000'],
+    ]);
+    expect(amounts(debits)).toEqual([-12_500, 40_000]);
+    const german = read(DA, [
+      ['02/11/2026', 'A', '12.500'],
+      ['03/11/2026', 'Gehalt', '40.000 H'],
+    ]);
+    expect(amounts(german)).toEqual([-12_500, 40_000]);
+    // Both marks are in use, so an unmarked amount is not explained by either.
+    const both = read(DA, [
+      ['02/11/2026', 'A', '12.500 DR'],
+      ['03/11/2026', 'B', '40.000 CR'],
+      ['04/11/2026', 'C', '5.000'],
+      ['05/11/2026', 'D', '-6.000'],
+    ]);
+    expect(amounts(both)).toEqual([-12_500, 40_000, 5_000, -6_000]);
+    // The mark on a balance is not one on a transaction.
+    const balance = read(DA, [
+      ['01/11/2026', 'Opening balance', '100.000 CR'],
+      ['02/11/2026', 'A', '12.500'],
+    ]);
+    expect(amounts(balance)).toEqual([12_500]);
+    // A sign of its own still decides, whatever the other rows carry.
+    const signed = read(DA, [
+      ['02/11/2026', 'A', '-12.500'],
+      ['03/11/2026', 'B', '+5.000'],
+      ['04/11/2026', 'C', '40.000 CR'],
+    ]);
+    expect(amounts(signed)).toEqual([-12_500, 5_000, 40_000]);
+  });
+  it('lets the running balance overrule an unmarked amount', () => {
+    const s = read(DAB, [
+      ['02/11/2026', 'A', '12.500', '87.500'],
+      ['03/11/2026', 'Payment', '40.000 CR', '127.500'],
+      ['04/11/2026', 'B', '3.000', '124.500'],
+      ['05/11/2026', 'Interest', '1.000', '125.500'],
+    ]);
+    expect(amounts(s)).toEqual([-12_500, 40_000, -3_000, 1_000]);
+    expect(s.reconciliation).toMatchObject({ opening: 100_000, checked: 3, matched: 3 });
+  });
   it('carries the balance across a line that states none', () => {
     const s = read(DAB, [
       ['01/11/2026', 'Opening balance', '', '100.000'],
