@@ -36,6 +36,7 @@ Every release of Ballast, newest first. Versions follow [semantic versioning](ht
 - **Text in the CSV export** that begins with `=`, `+`, `-` or `@` now starts with an apostrophe, so a spreadsheet keeps it as text. Amounts are as before.
 - **Undoing an import after an earlier month had been imported** put back a starting balance from before both, while the earlier month stayed. The starting balance now goes back only while it is the one that import gave.
 - **The demo link replaced a fresh setup.** Accounts, salary and target entered without a transaction yet were swapped for the demo, with no way back. The demo now opens only where nothing has been set up; otherwise a message says that your own data stays. "Load demo data" in Settings follows the same rule.
+- **A statement with more than about 125,000 rows** ended in "could not be read": its columns were counted in a way that ran out of stack.
 
 ## 1.3.1 (2026-12-24)
 

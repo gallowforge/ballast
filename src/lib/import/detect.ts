@@ -117,7 +117,7 @@ function share(values: string[], test: (v: string) => boolean): number {
  */
 export function detectMapping(rows: readonly string[][]): Mapping {
   const header = findHeader(rows);
-  const width = Math.max(0, ...rows.map((r) => r.length));
+  const width = rows.reduce((most, r) => Math.max(most, r.length), 0);
   const body = rows.slice(header + 1).filter((r) => r.some((c) => c.trim()));
   const columns: Role[] = Array<Role>(width).fill('ignore');
   const used = new Set<Role>();

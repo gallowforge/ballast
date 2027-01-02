@@ -345,6 +345,13 @@ describe('the decimal mark of a mapping', () => {
   });
 });
 
+describe('a very long file', () => {
+  it('is measured without running out of stack', () => {
+    const rows = Array.from({ length: 200_000 }, () => ['2026-11-08', 'Coffee', '-1.00']);
+    expect(detectMapping(rows).columns).toEqual(['date', 'description', 'amount']);
+  });
+});
+
 describe('what blocks an import', () => {
   const problems = (...columns: Role[]) =>
     mappingProblems({ header: 0, columns, dateOrder: 'dmy', decimal: '.' } satisfies Mapping);
