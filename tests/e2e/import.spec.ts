@@ -57,6 +57,15 @@ test('a locked PDF asks for its password, and a wrong one is refused', async ({ 
   await expect(page.getByRole('heading', { name: 'Check the columns' })).toBeVisible();
 });
 
+test('a password typed for one statement is not kept for another', async ({ page }) => {
+  await open(page, 'import/');
+  await choose(page, 'sample-statement-locked.pdf');
+  await page.getByLabel('Statement password').fill('typed');
+  await page.getByRole('button', { name: 'Choose another file' }).click();
+  await choose(page, 'sample-statement-locked.pdf');
+  await expect(page.getByLabel('Statement password')).toHaveValue('');
+});
+
 test('an import can be undone from the history', async ({ page }) => {
   await open(page, 'import/');
   await importIntoNewAccount(page, 'sample-statement.csv');

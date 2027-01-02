@@ -147,7 +147,10 @@ export default function ImportScreen() {
       if (e instanceof PdfPasswordError) {
         setStep('password');
         if (e.reason === 'wrong') fail('That password did not open it. Try again.', 'password');
-      } else fail(readFailure(e, kind));
+      } else {
+        setPassword('');
+        fail(readFailure(e, kind));
+      }
     } finally {
       setBusy(false);
     }
@@ -238,6 +241,8 @@ export default function ImportScreen() {
 
   const reset = () => {
     setStep('pick');
+    setFile(null);
+    setPassword('');
     setSource(null);
     setMapping(null);
     setRows([]);
